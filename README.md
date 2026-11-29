@@ -21,6 +21,8 @@
   <img src="https://img.shields.io/badge/Keycloak-26.4-4D4D4D?style=flat-square&logo=keycloak&logoColor=white" alt="Keycloak">
   <img src="https://img.shields.io/badge/PostgreSQL-16-336791?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL">
   <img src="https://img.shields.io/badge/Docker-Compose-2496ED?style=flat-square&logo=docker&logoColor=white" alt="Docker">
+  <a href="https://opencity.id.vn/"><img src="https://img.shields.io/badge/Website-opencity.id.vn-0284c7?style=flat-square" alt="Website"></a>
+  <a href="https://houhackathon-chp.github.io/opencity-documents/"><img src="https://img.shields.io/badge/Docs-OpenCity_%26_DX--OS-10b981?style=flat-square" alt="Documentation"></a>
 </p>
 
 </div>
@@ -32,6 +34,8 @@
 **DX-OS Core** là tầng hạ tầng lõi *headless* được thiết kế cho bài toán **OLP 2026 — DX-OS Open-Core**. Thay vì để mỗi ứng dụng chuyển đổi số phải xây dựng lại từ đầu hệ thống đăng nhập, phân quyền, cổng API, lưu trữ dữ liệu hay quy trình xử lý hồ sơ, `dxos-core` tách riêng toàn bộ năng lực nền tảng dùng chung vào một lõi độc lập.
 
 Điểm cốt lõi của `dxos-core` là **hoàn toàn không chứa nghiệp vụ cụ thể** (không giao diện người dùng, không quy tắc đô thị cứng). Mọi domain backend bên ngoài — như [`opencity-backend`](https://github.com/HouHackathon-CHP/opencity-backend), cổng web [`opencity-frontend`](https://github.com/HouHackathon-CHP/opencity-frontend) và ứng dụng [`opencity-mobile`](https://github.com/HouHackathon-CHP/opencity-mobile) — đều gắn vào qua `EXTRA_UPSTREAMS` của API Gateway.
+
+> **Tài liệu kỹ thuật đầy đủ (Kiến trúc, Cài đặt Local, API & Bảo mật):** [https://houhackathon-chp.github.io/opencity-documents/](https://houhackathon-chp.github.io/opencity-documents/)
 
 ---
 
@@ -155,3 +159,6 @@ python scripts\smoke_app.py
 3. Gửi Pull Request kèm mô tả phạm vi thay đổi.
 
 Phát hành theo giấy phép **Apache License 2.0** — xem [LICENSE](LICENSE), [docs/license-audit.md](docs/license-audit.md) và [CHANGELOG.md](CHANGELOG.md).
+
+- **Trang web chính thức:** [https://opencity.id.vn/](https://opencity.id.vn/)
+- **Email hỗ trợ & liên hệ:** `hotro@opencity.id.vn`

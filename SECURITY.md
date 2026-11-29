@@ -14,7 +14,7 @@ Chúng tôi duy trì và cập nhật bảo mật cho phiên bản phát hành c
 Nếu bạn phát hiện lỗ hổng bảo mật liên quan đến xác thực OIDC/JWT, API Gateway, phân tách `tenant_id` / `unit_id`, hoặc lưu trữ dữ liệu/tệp tin trong **DX-OS Core**, vui lòng không công khai chi tiết khai thác trên Issue công cộng mà thông báo riêng cho nhóm phát triển qua:
 
 - **GitHub Security Advisories**: Sử dụng tính năng *Report a vulnerability* tại tab **Security** của repository.
-- **Email**: trantrongchien05@gmail.com
+- **Email**: hotro@opencity.id.vn
 
 ### Quy trình xử lý
 

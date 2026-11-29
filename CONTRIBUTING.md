@@ -31,4 +31,4 @@ Chúng tôi luôn chào đón mọi hình thức đóng góp, bao gồm báo cá
 ## Liên hệ Hỗ trợ
 
 Khi cần hỗ trợ, bạn có thể tạo Issue mới trên repository hoặc liên hệ nhóm phát triển qua:
-- **Email**: trantrongchien05@gmail.com
+- **Email**: hotro@opencity.id.vn
