@@ -89,15 +89,11 @@ python scripts/smoke.py
 python scripts/configure_registration.py
 ```
 
-<<<<<<< Updated upstream
-The smoke script registers the managed `tenant_id` Keycloak user attribute, checks the browser client and CORS settings, creates three local users from the `DEMO_CITIZEN_*`, `DEMO_OPERATOR_*`, and `DEMO_OUTSIDER_*` pairs in `.env`, obtains OIDC tokens, verifies tenant isolation, sends a structured report through the gateway, uploads and downloads an object, and advances a workflow using an operator role. It prints no passwords or tokens. It can be rerun.
+Script `smoke.py` có thể chạy lặp lại an toàn (*idempotent*), tự động cấu hình mapper `tenant_id` trên Keycloak, kiểm tra thiết lập client trình duyệt và CORS, tạo 3 tài khoản test (`DEMO_CITIZEN_*`, `DEMO_OPERATOR_*`, `DEMO_OUTSIDER_*` từ `.env`), lấy token OIDC, kiểm tra cô lập tenant (`tenant isolation`) và kiểm thử đầy đủ các luồng Gateway $\rightarrow$ Data / Object Store / Workflow (không in mật khẩu hay token ra log).
 
-`configure_registration.py` enables citizen self-registration in both fresh and existing local Keycloak realms. New accounts get the `citizen` role and inherit the local `demo` tenant from a default Keycloak group. Explicit tenant attributes on managed users take precedence. Keycloak's built-in registration form is used by web and Android via OIDC `prompt=create`. This local demo has no outbound mail verification; configure email verification and abuse protection before Internet deployment.
+Script `configure_registration.py` bật tính năng tự đăng ký cho công dân trên Keycloak realm (tài khoản mới mặc định có role `citizen` và tenant `demo` qua group mặc định; thuộc tính `tenant_id` gắn trực tiếp trên user sẽ được ưu tiên). Biểu mẫu đăng ký dùng trực tiếp giao diện Keycloak qua OIDC `prompt=create` (bản demo local chưa bật xác minh email gửi ra ngoài; cần cấu hình xác minh email và chống spam trước khi triển khai Internet).
 
-The remaining `DEMO_*_USERNAME` and `DEMO_*_PASSWORD` pairs in `.env.example` are OpenCity staff and portal admin demo accounts. `opencity-backend/scripts/provision_roles.py` creates or updates them in the same Keycloak realm. Keep real passwords only in ignored `.env`; never commit that file. `DEMO_ADMIN_*` signs in to the OpenCity `/admin` page, while `KEYCLOAK_ADMIN_PASSWORD` belongs to the separate Keycloak master administrator.
-=======
-Script `smoke.py` có thể chạy lặp lại an toàn (*idempotent*), tự động cấu hình mapper `tenant_id` trên Keycloak, tạo 3 tài khoản test và kiểm tra đầy đủ các luồng Gateway $\rightarrow$ Data / Object Store / Workflow.
->>>>>>> Stashed changes
+Các cặp `DEMO_*_USERNAME` và `DEMO_*_PASSWORD` còn lại trong `.env.example` là tài khoản demo cho cán bộ và quản trị viên OpenCity, được tạo/cập nhật qua `opencity-backend/scripts/provision_roles.py`. Luôn giữ mật khẩu thật trong `.env` (đã ignore), không commit file này; `DEMO_ADMIN_*` dùng để đăng nhập trang `/admin` của OpenCity, còn `KEYCLOAK_ADMIN_PASSWORD` dành riêng cho quản trị viên master của Keycloak.
 
 ### 2. Chạy kết hợp toàn bộ Hệ sinh thái OpenCity
 
