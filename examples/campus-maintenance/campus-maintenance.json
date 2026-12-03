@@ -1,0 +1,12 @@
+{
+  "key": "campus-maintenance",
+  "name": "Campus equipment repair",
+  "initial_state": "reported",
+  "states": ["reported", "repairing", "testing", "back_in_service"],
+  "transitions": [
+    {"action": "accept", "from_state": "reported", "to_state": "repairing", "roles": ["operator", "admin"]},
+    {"action": "bench_test", "from_state": "repairing", "to_state": "testing", "roles": ["operator", "admin"]},
+    {"action": "test_failed", "from_state": "testing", "to_state": "repairing", "roles": ["operator", "admin"]},
+    {"action": "test_passed", "from_state": "testing", "to_state": "back_in_service", "roles": ["operator", "admin"]}
+  ]
+}

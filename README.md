@@ -2,6 +2,8 @@
 
 Headless open-source core for the HouHackathon-CHP OLP 2026 project. This repository groups separately deployed capabilities in one place so their API contracts and local setup stay synchronized. Separate OpenCity backend, web frontend and citizen mobile repositories consume these APIs.
 
+The [OLP 2026 guide](docs/olp-2026.md) covers the complete source build, demo and upstream licenses.
+
 | Module | Implementation | First usable capability |
 | --- | --- | --- |
 | `identity/` | Keycloak realm | OIDC sign-in and application roles |

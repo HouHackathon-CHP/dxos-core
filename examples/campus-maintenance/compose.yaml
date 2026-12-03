@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+services:
+  workflow:
+    volumes:
+      - ./examples/campus-maintenance/campus-maintenance.json:/service/definitions/campus-maintenance.json:ro
