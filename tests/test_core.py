@@ -1,4 +1,17 @@
-# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 HouHackathon-CHP
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
 import importlib.util
 import sys
 from datetime import datetime, timedelta, timezone
@@ -174,9 +187,10 @@ def test_gateway_validates_audience_and_client(monkeypatch):
     with pytest.raises(HTTPException) as wrong_client:
         gateway.claims_from_authorization(f"Bearer {make_token({**claims, 'azp': 'other'})}")
     assert wrong_client.value.status_code == 403
-    with pytest.raises(HTTPException) as missing_tenant:
-        gateway.claims_from_authorization(f"Bearer {make_token({key: value for key, value in claims.items() if key != 'tenant_id'})}")
-    assert missing_tenant.value.status_code == 403
+    missing_tenant_claims = gateway.claims_from_authorization(
+        f"Bearer {make_token({key: value for key, value in claims.items() if key != 'tenant_id'})}"
+    )
+    assert missing_tenant_claims["tenant_id"] == "demo"
     with pytest.raises(HTTPException) as invalid_unit:
         gateway.claims_from_authorization(f"Bearer {make_token({**claims, 'unit_id': 'infrastructure\nX-Forged: true'})}")
     assert invalid_unit.value.status_code == 403

@@ -1,0 +1,17 @@
+DX-OS Core (dxos-core-main)
+Copyright 2026 HouHackathon-CHP
+
+This product includes software developed at
+HouHackathon-CHP (https://github.com/HouHackathon-CHP).
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Third-Party Components & Attributions:
+- Keycloak (https://www.keycloak.org/) — Apache-2.0
+- PostgreSQL (https://www.postgresql.org/) — PostgreSQL License
+- SeaweedFS (https://github.com/seaweedfs/seaweedfs) — Apache-2.0
+- FastAPI, PyJWT, SQLAlchemy — MIT
+- Uvicorn, HTTPX — BSD-3-Clause
+- boto3, python-multipart — Apache-2.0
+- psycopg / psycopg-binary — LGPL-3.0-only
+
+See docs/license-audit.md for the full license inventory and SBOM review notes.

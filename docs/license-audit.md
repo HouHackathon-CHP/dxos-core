@@ -1,3 +1,16 @@
+<!-- Copyright 2026 HouHackathon-CHP
+
+ Licensed under the Apache License, Version 2.0 (the "License");
+ you may not use this file except in compliance with the License.
+ You may obtain a copy of the License at
+
+     http://www.apache.org/licenses/LICENSE-2.0
+
+ Unless required by applicable law or agreed to in writing, software
+ distributed under the License is distributed on an "AS IS" BASIS,
+ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ See the License for the specific language governing permissions and
+ limitations under the License. -->
 # Kiểm tra giấy phép nguồn mở
 
 Ngày kiểm tra thành phần ban đầu: 2026-10-22; rà soát lại dependency trực tiếp của core sau khi chuyển chức năng AI sang repo riêng. OSI phê duyệt **giấy phép**, không phê duyệt sản phẩm hay image. Mỗi kết luận bên dưới áp dụng cho đúng phiên bản/phạm vi được nêu và phải kiểm tra lại khi nâng cấp.
