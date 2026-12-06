@@ -31,7 +31,7 @@ The smoke script registers the managed `tenant_id` Keycloak user attribute, chec
 
 The remaining `DEMO_*_USERNAME` and `DEMO_*_PASSWORD` pairs in `.env.example` are OpenCity staff and portal admin demo accounts. `opencity-backend/scripts/provision_roles.py` creates or updates them in the same Keycloak realm. Keep real passwords only in ignored `.env`; never commit that file. `DEMO_ADMIN_*` signs in to the OpenCity `/admin` page, while `KEYCLOAK_ADMIN_PASSWORD` belongs to the separate Keycloak master administrator.
 
-To run the full OpenCity application, start the combined Compose stack from the sibling [OpenCity Backend](https://github.com/HouHackathon-CHP/opencity-backend) repository using its `compose.stack.yaml`, then run this smoke script followed by `opencity-backend/scripts/smoke_app.py`. See the backend README for commands and the [web frontend](https://github.com/HouHackathon-CHP/opencity-frontend) and [Android app](https://github.com/HouHackathon-CHP/opencity-mobile) READMEs for their own launch steps.
+For the full OpenCity web application, run `docker compose up` from the sibling [OpenCity Backend](https://github.com/HouHackathon-CHP/opencity-backend) checkout. Its README lists the sibling repositories and explains how to add demo accounts or enable GPU photo verification. See the [Android app](https://github.com/HouHackathon-CHP/opencity-mobile) for mobile build instructions.
 
 For fast checks without Docker: install each Python module's `requirements.txt` plus `pytest`, then run `python -m pytest -q`.
 
