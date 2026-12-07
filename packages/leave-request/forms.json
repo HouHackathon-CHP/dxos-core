@@ -1,0 +1,16 @@
+{
+  "request": {
+    "fields": {
+      "reason": {
+        "type": "string",
+        "label": "Reason",
+        "required": true
+      },
+      "days": {
+        "type": "integer",
+        "label": "Number of days",
+        "required": true
+      }
+    }
+  }
+}

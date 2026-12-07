@@ -1,0 +1,21 @@
+{
+  "format": "dxos.bizapp.v1",
+  "id": "leave-request-bpmn",
+  "version": "1.0.0",
+  "name": "Leave request BPMN",
+  "models": {
+    "request": {
+      "name": "Leave application",
+      "workflow": "leave",
+      "create_roles": [
+        "citizen"
+      ],
+      "read_roles": [
+        "leave_approver"
+      ],
+      "edit_roles": [
+        "leave_approver"
+      ]
+    }
+  }
+}

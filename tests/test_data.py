@@ -48,6 +48,7 @@ def data(tmp_path, monkeypatch):
     event.listen(module.engine, "connect", lambda connection, _: connection.execute("PRAGMA foreign_keys=ON"))
     s3 = FakeS3()
     monkeypatch.setattr(module, "s3_client", lambda: s3)
+    monkeypatch.setattr(module, "scan", lambda _: None)
     module.fake_s3 = s3
     return module
 

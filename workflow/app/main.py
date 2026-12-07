@@ -9,12 +9,15 @@ import os
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from uuid import uuid4
+from uuid import uuid4, uuid5, NAMESPACE_URL
 
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException, Body
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import DateTime, ForeignKey, String, create_engine, select
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
+
+from .business import register_business_api
+from . import report_bpmn
 
 
 DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./workflow.db")
@@ -27,6 +30,7 @@ class Transition(BaseModel):
     from_state: str
     to_state: str
     roles: list[str] = Field(min_length=1)
+    different_from_starter: bool = False
 
 
 class Definition(BaseModel):
@@ -64,11 +68,16 @@ def load_definitions(directory: Path) -> dict[str, Definition]:
     return definitions
 
 
-def permitted_transition(definition: Definition, state: str, action: str, roles: set[str]) -> Transition:
+def permitted_transition(
+    definition: Definition, state: str, action: str, roles: set[str],
+    *, user: str | None = None, started_by: str | None = None,
+) -> Transition:
     for transition in definition.transitions:
         if transition.from_state == state and transition.action == action:
             if roles.isdisjoint(transition.roles):
                 raise HTTPException(status_code=403, detail="Role cannot perform this action")
+            if transition.different_from_starter and (not user or user == started_by):
+                raise HTTPException(status_code=403, detail="Starter cannot perform this action")
             return transition
     raise HTTPException(status_code=409, detail="Action is not valid in the current state")
 
@@ -110,10 +119,15 @@ class InstanceCreate(BaseModel):
     reference_id: str = Field(min_length=1, max_length=128)
 
 
+class ActionInput(BaseModel):
+    due_at: datetime | None = None
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     app.state.definitions = load_definitions(DEFINITIONS_DIR)
     Base.metadata.create_all(engine)
+    app.state.prepare_business_tables()
     yield
 
 
@@ -172,8 +186,18 @@ def start_instance(
     if not definition:
         raise HTTPException(status_code=404, detail="Workflow definition not found")
     now = datetime.now(timezone.utc)
+    use_bpmn = body.definition_key == "report-handling" and os.getenv("WORKFLOW_REPORT_ENGINE", "json") == "flowable"
+    if use_bpmn:
+        previous = db.scalar(select(Instance).where(Instance.tenant_id == tenant,
+                             Instance.definition_key == body.definition_key, Instance.reference_id == body.reference_id))
+        if previous:
+            if previous.started_by != user and not identity[2] & {"operator", "admin"}:
+                raise HTTPException(404, detail="Workflow instance not found")
+            snapshot = report_bpmn.sync(app, db, previous)
+            db.commit()
+            return {**instance_dict(previous), **({"engine": "flowable", "bpmn": snapshot} if snapshot else {})}
     instance = Instance(
-        id=str(uuid4()), tenant_id=tenant, definition_key=definition.key,
+        id=(str(uuid5(NAMESPACE_URL, repr((tenant, body.definition_key, body.reference_id)))) if use_bpmn else str(uuid4())), tenant_id=tenant, definition_key=definition.key,
         reference_id=body.reference_id, state=definition.initial_state,
         started_by=user, created_at=now,
     )
@@ -183,8 +207,12 @@ def start_instance(
         id=str(uuid4()), instance_id=instance.id, action="start",
         from_state=None, to_state=instance.state, actor=user, created_at=now,
     ))
+    if use_bpmn:
+        report_bpmn.prepare(app, db, instance, DEFINITIONS_DIR)
     db.commit()
-    return instance_dict(instance)
+    snapshot = report_bpmn.sync(app, db, instance) if use_bpmn else None
+    db.commit()
+    return {**instance_dict(instance), **({"engine": "flowable", "bpmn": snapshot} if snapshot else {})}
 
 
 @app.get("/instances")
@@ -196,7 +224,12 @@ def list_instances(
     statement = select(Instance).where(Instance.tenant_id == tenant)
     if not roles & {"operator", "admin"}:
         statement = statement.where(Instance.started_by == user)
-    return [instance_dict(row) for row in db.scalars(statement.order_by(Instance.created_at.desc()))]
+    result = []
+    for row in db.scalars(statement.order_by(Instance.created_at.desc())):
+        snapshot = report_bpmn.sync(app, db, row)
+        result.append({**instance_dict(row), **({"engine": "flowable", "bpmn": snapshot} if snapshot else {})})
+    db.commit()
+    return result
 
 
 @app.get("/instances/{instance_id}")
@@ -211,11 +244,14 @@ def get_instance(
         instance.started_by != user and not roles & {"operator", "admin"}
     ):
         raise HTTPException(status_code=404, detail="Workflow instance not found")
+    snapshot = report_bpmn.sync(app, db, instance)
+    db.commit()
     events = db.scalars(
         select(Event).where(Event.instance_id == instance.id).order_by(Event.created_at, Event.id)
     )
     return {
         **instance_dict(instance),
+        **({"engine": "flowable", "bpmn": snapshot, "engine_history": app.state.flowable.history(snapshot["process_id"])} if snapshot else {}),
         "history": [
             {"action": event.action, "from_state": event.from_state,
              "to_state": event.to_state, "actor": event.actor,
@@ -229,6 +265,7 @@ def get_instance(
 def take_action(
     instance_id: str,
     action: str,
+    body: ActionInput | None = Body(default=None),
     identity: tuple[str, str, set[str]] = Depends(caller),
     db: Session = Depends(db_session),
 ) -> dict:
@@ -236,8 +273,17 @@ def take_action(
     instance = db.scalar(select(Instance).where(Instance.id == instance_id).with_for_update())
     if not instance or instance.tenant_id != tenant:
         raise HTTPException(status_code=404, detail="Workflow instance not found")
+    if db.get(report_bpmn.ReportProcess, instance.id):
+        old_state = instance.state
+        snapshot = report_bpmn.act(app, db, instance, action, user, roles, body.due_at if body else None)
+        db.add(Event(id=str(uuid4()), instance_id=instance.id, action=action,
+                     from_state=old_state, to_state=instance.state, actor=user, created_at=datetime.now(timezone.utc)))
+        db.commit()
+        return {**instance_dict(instance), "engine": "flowable", "bpmn": snapshot}
     definition = app.state.definitions[instance.definition_key]
-    transition = permitted_transition(definition, instance.state, action, roles)
+    transition = permitted_transition(
+        definition, instance.state, action, roles, user=user, started_by=instance.started_by,
+    )
     old_state = instance.state
     instance.state = transition.to_state
     db.add(Event(
@@ -247,3 +293,6 @@ def take_action(
     ))
     db.commit()
     return instance_dict(instance)
+
+
+register_business_api(app, engine, caller, Definition, permitted_transition)

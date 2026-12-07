@@ -1,0 +1,58 @@
+{
+  "repair": {
+    "engine": "flowable",
+    "xml_file": "repair.bpmn",
+    "tasks": {
+      "assign": {
+        "state": "submitted",
+        "roles": [
+          "repairs_operator"
+        ],
+        "actions": {
+          "assign": "assigned"
+        },
+        "different_from_starter": false
+      },
+      "technical": {
+        "state": "technical_review",
+        "roles": [
+          "repairs_operator"
+        ],
+        "actions": {
+          "technical": "reviewed"
+        },
+        "different_from_starter": true
+      },
+      "safety": {
+        "state": "safety_review",
+        "roles": [
+          "repairs_supervisor"
+        ],
+        "actions": {
+          "safety": "reviewed"
+        },
+        "different_from_starter": true
+      },
+      "resolve": {
+        "state": "assigned",
+        "roles": [
+          "repairs_operator"
+        ],
+        "actions": {
+          "resolve": "resolved"
+        },
+        "different_from_starter": true
+      },
+      "escalated": {
+        "state": "escalated",
+        "roles": [
+          "repairs_supervisor"
+        ],
+        "actions": {
+          "resolve_overdue": "resolved"
+        },
+        "different_from_starter": true
+      }
+    }
+  }
+}

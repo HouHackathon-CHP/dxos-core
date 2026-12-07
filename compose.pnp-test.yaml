@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 HouHackathon-CHP
+# Use with compose.yaml and project name dxos-pnp-test (separate volumes).
+# Requires Docker Compose 2.24.4+ for !override.
+services:
+  identity:
+    environment:
+      KC_HOSTNAME: http://localhost:18081
+    ports: !override
+      - "127.0.0.1:18081:8080"
+  gateway:
+    environment:
+      KEYCLOAK_ISSUER: http://localhost:18081/realms/dxos
+    ports: !override
+      - "127.0.0.1:18000:8000"

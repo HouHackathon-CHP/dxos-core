@@ -1,0 +1,21 @@
+{
+  "format": "dxos.bizapp.v1",
+  "id": "equipment-repair",
+  "version": "1.0.0",
+  "name": "Equipment repair",
+  "models": {
+    "request": {
+      "name": "Equipment request",
+      "workflow": "repair",
+      "create_roles": [
+        "citizen"
+      ],
+      "read_roles": [
+        "repairs_operator"
+      ],
+      "edit_roles": [
+        "repairs_operator"
+      ]
+    }
+  }
+}

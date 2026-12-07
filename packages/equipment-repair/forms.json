@@ -1,0 +1,16 @@
+{
+  "request": {
+    "fields": {
+      "equipment": {
+        "type": "string",
+        "label": "Equipment",
+        "required": true
+      },
+      "description": {
+        "type": "string",
+        "label": "Problem",
+        "required": true
+      }
+    }
+  }
+}

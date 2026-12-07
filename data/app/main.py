@@ -18,6 +18,8 @@ from pydantic import BaseModel, Field
 from sqlalchemy import JSON, DateTime, ForeignKey, String, create_engine, select
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 
+from .malware import scan
+
 
 DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./data.db")
 INTERNAL_SECRET = os.getenv("INTERNAL_GATEWAY_SECRET", "")
@@ -254,6 +256,7 @@ def upload_object(
     contents = file.file.read(MAX_UPLOAD_BYTES + 1)
     if len(contents) > MAX_UPLOAD_BYTES:
         raise HTTPException(status_code=413, detail="Maximum upload size is 10 MiB")
+    scan(contents)
     object_id = str(uuid4())
     key = f"{tenant}/{object_id}"
     content_type = file.content_type or "application/octet-stream"
@@ -272,6 +275,15 @@ def upload_object(
     db.commit()
     return {"id": item.id, "record_id": item.record_id, "size": item.size,
             "content_type": item.content_type}
+
+
+@app.post("/objects/scan")
+def scan_object(file: UploadFile = File(...), identity=Depends(caller)) -> dict:
+    contents = file.file.read(MAX_UPLOAD_BYTES + 1)
+    if len(contents) > MAX_UPLOAD_BYTES:
+        raise HTTPException(413, detail="Maximum upload size is 10 MiB")
+    scan(contents)
+    return {"clean": True}
 
 
 @app.get("/objects/{object_id}")

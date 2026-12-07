@@ -1,0 +1,19 @@
+{
+  "leave": {
+    "engine": "flowable",
+    "xml_file": "leave.bpmn",
+    "tasks": {
+      "approval": {
+        "state": "submitted",
+        "roles": [
+          "leave_approver"
+        ],
+        "actions": {
+          "approve": "approved",
+          "reject": "rejected"
+        },
+        "different_from_starter": true
+      }
+    }
+  }
+}

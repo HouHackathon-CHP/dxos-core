@@ -1,0 +1,52 @@
+{
+  "engine": "flowable",
+  "xml_file": "report.bpmn",
+  "tasks": {
+    "triage": {
+      "state": "submitted",
+      "roles": [
+        "operator",
+        "admin"
+      ],
+      "actions": {
+        "triage": "triaged"
+      },
+      "different_from_starter": false
+    },
+    "assign": {
+      "state": "triaged",
+      "roles": [
+        "operator",
+        "admin"
+      ],
+      "actions": {
+        "assign": "assigned"
+      },
+      "different_from_starter": false
+    },
+    "resolve": {
+      "state": "assigned",
+      "roles": [
+        "operator",
+        "admin"
+      ],
+      "actions": {
+        "resolve": "resolved",
+        "reschedule": "assigned"
+      },
+      "different_from_starter": true
+    },
+    "escalated": {
+      "state": "assigned",
+      "roles": [
+        "operator",
+        "admin"
+      ],
+      "actions": {
+        "resolve": "resolved",
+        "reschedule": "assigned"
+      },
+      "different_from_starter": true
+    }
+  }
+}

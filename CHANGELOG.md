@@ -7,6 +7,51 @@ và dự án này tuân thủ [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## Chưa phát hành
 
+### Đã thêm
+
+- Phản ánh OpenCity mới chạy BPMN sau API tương thích, timer theo hạn phân công,
+  ClamAV chặn file trước storage, đối soát process start qua business key duy nhất.
+- Giao diện ứng dụng nghiệp vụ trong frontend, stack tích hợp và kiểm thử browser.
+- Backup/restore drill độc lập, kiểm tra checksum và đóng gói source release/SBOM.
+
+- Flowable 7.2.0 thực thi gói BPMN 2.0, task song song, nhánh quyết định,
+  timer leo thang, delegate/resolve và lưu process trên PostgreSQL.
+- Gói mẫu `equipment-repair-bpmn`, `leave-request-bpmn`, smoke test engine thật;
+  giữ engine JSON cho API và các hồ sơ cũ.
+
+- Runtime gói nghiệp vụ `dxos.bizapp.v1`: model/form/workflow khai báo, cài theo
+  tenant, revision bất biến, vô hiệu hóa và API hồ sơ `/api/apps`.
+- Hai gói mẫu sửa thiết bị và xin nghỉ phép; CLI, kiểm thử và Docker stack riêng.
+- Quy tắc transition `different_from_starter` để chặn người tạo tự duyệt.
+
+### Đã sửa
+
+- Thêm `httpx>=0.27.0` vào `insight/requirements.txt` và bật `allow_headers=["*"]` trong Gateway `CORSMiddleware`.
+- Mở public GET route cho `docs`, `redoc` và `openapi.json` trên Gateway để truy cập Swagger UI.
+
+## [1.0.0] - 2026-11-27
+
+### Đã thêm
+
+- Configure citizen self-registration in Keycloak - Chien Tran ([@blueMonkey23](https://github.com/blueMonkey23)) in [80ca1f9](https://github.com/HouHackathon-CHP/dxos-core/commit/80ca1f9fa2232c32637389236d09170965af90d8)
+- Configure citizen self-registration in Keycloak - Chien Tran ([@blueMonkey23](https://github.com/blueMonkey23)) in [4c8cb31](https://github.com/HouHackathon-CHP/dxos-core/commit/4c8cb3168ff8352e746a2aa92800460a04baea74)
+- Keep civic AI outside DX-OS core - Chien Tran ([@blueMonkey23](https://github.com/blueMonkey23)) in [69a8ad1](https://github.com/HouHackathon-CHP/dxos-core/commit/69a8ad1325ca5783b876c50201caf89644e935d7)
+- Allow configured anonymous GET routes through gateway - Chien Tran ([@blueMonkey23](https://github.com/blueMonkey23)) in [91d42cd](https://github.com/HouHackathon-CHP/dxos-core/commit/91d42cdb255a03ac68a4f0ab21953e290067cb17)
+- Add internal insight service for text triage - Chien Tran ([@blueMonkey23](https://github.com/blueMonkey23)) in [568f7da](https://github.com/HouHackathon-CHP/dxos-core/commit/568f7da6e3b88d8ff30e22abfc405c8756cca679)
+- Add OpenCity report dispatcher role - Chien Tran ([@blueMonkey23](https://github.com/blueMonkey23)) in [aad3810](https://github.com/HouHackathon-CHP/dxos-core/commit/aad3810e8b562dc0c52c1ad8ea36c08cdc05ba01)
+- Forward verified unit scope to application APIs - Chien Tran ([@blueMonkey23](https://github.com/blueMonkey23)) in [f5801fa](https://github.com/HouHackathon-CHP/dxos-core/commit/f5801fa2911e972013e9ceae5e7b716193f56e6f)
+- Restrict browser clients to application APIs - Chien Tran ([@blueMonkey23](https://github.com/blueMonkey23)) in [65d3f60](https://github.com/HouHackathon-CHP/dxos-core/commit/65d3f604d00bc407f89f5a133a73f9970953f160)
+- Add native OIDC client for OpenCity mobile - Chien Tran ([@blueMonkey23](https://github.com/blueMonkey23)) in [064d837](https://github.com/HouHackathon-CHP/dxos-core/commit/064d837a8123f8efcb697e10129216a18ba94b27)
+- Allow domain API upstreams and add source license notices - Chien Tran ([@blueMonkey23](https://github.com/blueMonkey23)) in [2bdfd79](https://github.com/HouHackathon-CHP/dxos-core/commit/2bdfd798760b840453e1ebfae879e5c2e7b917b9)
+- Track structured record change history - Chien Tran ([@blueMonkey23](https://github.com/blueMonkey23)) in [f69f4ea](https://github.com/HouHackathon-CHP/dxos-core/commit/f69f4eaaa70b6973182498cb2ac6eccd845a2e1e)
+- Prepare browser OIDC client with PKCE and scoped CORS - Chien Tran ([@blueMonkey23](https://github.com/blueMonkey23)) in [6e1cebc](https://github.com/HouHackathon-CHP/dxos-core/commit/6e1cebc058d554e09f20b266ac65f2aa8412d48d)
+- Bootstrap headless DX-OS core - Chien Tran ([@blueMonkey23](https://github.com/blueMonkey23)) in [aa3f25a](https://github.com/HouHackathon-CHP/dxos-core/commit/aa3f25aa239a5b87d5f20d58057f3b560c60344b)
+
+### Kiểm thử
+
+- Run full Compose smoke test in CI - Chien Tran ([@blueMonkey23](https://github.com/blueMonkey23)) in [0ceaddc](https://github.com/HouHackathon-CHP/dxos-core/commit/0ceaddc771ec291740695a93d6bec898e685f2da)
+- Expand tenant isolation smoke checks and update CI actions - Chien Tran ([@blueMonkey23](https://github.com/blueMonkey23)) in [43dafc9](https://github.com/HouHackathon-CHP/dxos-core/commit/43dafc95c53b38362a558ac34c8fc6c121f4d133)
+
 ### Bảo trì
 - **compliance**: REUSE/SPDX headers, community templates, one-command stack and core tests - Nguyễn Hà Phương ([@ourstorycomic](https://github.com/ourstorycomic)) in [7575555](https://github.com/HouHackathon-CHP/dxos-core/commit/75755555c45d16c3cca8795a1d31fdd014f9e457)
 

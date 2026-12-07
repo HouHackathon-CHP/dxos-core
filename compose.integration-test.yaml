@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 HouHackathon-CHP
+# Overlay for compose.yaml + compose.pnp-test.yaml.
+services:
+  gateway:
+    environment:
+      EXTRA_UPSTREAMS: '{"opencity":"http://opencity-backend:8000"}'
+      CORS_ORIGINS: http://localhost:3000,http://localhost:18300
+    depends_on:
+      - opencity-backend
+  opencity-backend:
+    build: ../opencity-backend
+    environment:
+      INTERNAL_GATEWAY_SECRET: ${INTERNAL_GATEWAY_SECRET}
+      DATA_URL: http://data:8000
+      WORKFLOW_URL: http://workflow:8000
+      AI_URL: http://unused-ai:8000
+      AUTO_TRIAGE: "false"
+      REPORT_DB_PATH: /service/data/report-routing.sqlite3
+    volumes:
+      - opencity-bulletins:/service/data
+    depends_on:
+      - data
+      - workflow
+  opencity-web:
+    build:
+      context: ../opencity-frontend
+      args:
+        VITE_DXOS_API_URL: http://localhost:18000
+        VITE_DXOS_AUTHORITY: http://localhost:18081/realms/dxos
+    ports:
+      - "127.0.0.1:18300:80"
+    depends_on:
+      - gateway
+volumes:
+  opencity-bulletins:
