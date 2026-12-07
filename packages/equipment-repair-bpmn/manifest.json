@@ -1,0 +1,23 @@
+{
+  "format": "dxos.bizapp.v1",
+  "id": "equipment-repair-bpmn",
+  "version": "1.0.0",
+  "name": "Equipment repair BPMN",
+  "models": {
+    "request": {
+      "name": "Equipment request",
+      "workflow": "repair",
+      "create_roles": [
+        "citizen"
+      ],
+      "read_roles": [
+        "repairs_operator",
+        "repairs_supervisor"
+      ],
+      "edit_roles": [
+        "repairs_operator",
+        "repairs_supervisor"
+      ]
+    }
+  }
+}

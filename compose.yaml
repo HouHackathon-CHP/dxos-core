@@ -68,17 +68,48 @@ services:
       S3_SECRET_KEY: ${S3_SECRET_KEY}
       S3_BUCKET: dxos-objects
       INTERNAL_GATEWAY_SECRET: ${INTERNAL_GATEWAY_SECRET:?Create .env from .env.example}
+      CLAMAV_HOST: clamav
     depends_on:
       postgres:
         condition: service_healthy
       object-store:
         condition: service_started
+      clamav:
+        condition: service_started
+
+  clamav:
+    build: ./clamav
+    volumes:
+      - clamav-db:/var/lib/clamav
+    restart: unless-stopped
 
   workflow:
     build: ./workflow
     environment:
       DATABASE_URL: postgresql+psycopg://dxos:${POSTGRES_PASSWORD}@postgres:5432/dxos_workflow
       INTERNAL_GATEWAY_SECRET: ${INTERNAL_GATEWAY_SECRET}
+      FLOWABLE_URL: http://flowable:8080/flowable-rest/service
+      FLOWABLE_USERNAME: dxos-engine
+      FLOWABLE_PASSWORD: ${INTERNAL_GATEWAY_SECRET}
+      WORKFLOW_REPORT_ENGINE: flowable
+    depends_on:
+      postgres:
+        condition: service_healthy
+      flowable:
+        condition: service_started
+
+  flowable:
+    image: flowable/flowable-rest:7.2.0@sha256:bcb895b12a95c7a11c07daef9a66c7c7e021038963b0877ee1f01d43059694ee
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/dxos_workflow
+      SPRING_DATASOURCE_USERNAME: dxos
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      FLOWABLE_REST_APP_ADMIN_USER_ID: dxos-engine
+      FLOWABLE_REST_APP_ADMIN_PASSWORD: ${INTERNAL_GATEWAY_SECRET}
+      FLOWABLE_REST_APP_CREATE_DEMO_DEFINITIONS: "false"
+      REST_VARIABLES_ALLOW_SERIALIZABLE: "false"
+      FLOWABLE_ASYNC_EXECUTOR_ACTIVATE: "true"
+      FLOWABLE_HISTORY_LEVEL: full
     depends_on:
       postgres:
         condition: service_healthy
@@ -104,3 +135,4 @@ services:
 volumes:
   postgres-data:
   object-data:
+  clamav-db:

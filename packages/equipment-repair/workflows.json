@@ -1,0 +1,32 @@
+{
+  "repair": {
+    "key": "repair",
+    "name": "Equipment request",
+    "initial_state": "submitted",
+    "states": [
+      "submitted",
+      "assigned",
+      "resolved"
+    ],
+    "transitions": [
+      {
+        "action": "assign",
+        "from_state": "submitted",
+        "to_state": "assigned",
+        "roles": [
+          "repairs_operator"
+        ],
+        "different_from_starter": false
+      },
+      {
+        "action": "resolve",
+        "from_state": "assigned",
+        "to_state": "resolved",
+        "roles": [
+          "repairs_operator"
+        ],
+        "different_from_starter": true
+      }
+    ]
+  }
+}

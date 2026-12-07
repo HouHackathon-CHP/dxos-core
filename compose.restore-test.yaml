@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 HouHackathon-CHP
+services:
+  identity:
+    environment:
+      KC_HOSTNAME: http://localhost:19081
+    ports: !override
+      - "127.0.0.1:19081:8080"
+  gateway:
+    environment:
+      KEYCLOAK_ISSUER: http://localhost:19081/realms/dxos
+    ports: !override
+      - "127.0.0.1:19000:8000"

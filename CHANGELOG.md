@@ -7,6 +7,23 @@ và dự án này tuân thủ [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## Chưa phát hành
 
+### Đã thêm
+
+- Phản ánh OpenCity mới chạy BPMN sau API tương thích, timer theo hạn phân công,
+  ClamAV chặn file trước storage, đối soát process start qua business key duy nhất.
+- Giao diện ứng dụng nghiệp vụ trong frontend, stack tích hợp và kiểm thử browser.
+- Backup/restore drill độc lập, kiểm tra checksum và đóng gói source release/SBOM.
+
+- Flowable 7.2.0 thực thi gói BPMN 2.0, task song song, nhánh quyết định,
+  timer leo thang, delegate/resolve và lưu process trên PostgreSQL.
+- Gói mẫu `equipment-repair-bpmn`, `leave-request-bpmn`, smoke test engine thật;
+  giữ engine JSON cho API và các hồ sơ cũ.
+
+- Runtime gói nghiệp vụ `dxos.bizapp.v1`: model/form/workflow khai báo, cài theo
+  tenant, revision bất biến, vô hiệu hóa và API hồ sơ `/api/apps`.
+- Hai gói mẫu sửa thiết bị và xin nghỉ phép; CLI, kiểm thử và Docker stack riêng.
+- Quy tắc transition `different_from_starter` để chặn người tạo tự duyệt.
+
 ### Đã sửa
 
 - Thêm `httpx>=0.27.0` vào `insight/requirements.txt` và bật `allow_headers=["*"]` trong Gateway `CORSMiddleware`.

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0; Copyright 2026 HouHackathon-CHP -->
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" targetNamespace="urn:dxos:leave">
+  <process id="leave" name="Leave approval" isExecutable="true">
+    <startEvent id="start"/>
+    <userTask id="approval" name="Approve or reject leave"/>
+    <exclusiveGateway id="decision"/>
+    <endEvent id="approved"/><endEvent id="rejected"/>
+    <sequenceFlow id="f1" sourceRef="start" targetRef="approval"/>
+    <sequenceFlow id="f2" sourceRef="approval" targetRef="decision"/>
+    <sequenceFlow id="f3" sourceRef="decision" targetRef="approved"><conditionExpression>${decision == 'approve'}</conditionExpression></sequenceFlow>
+    <sequenceFlow id="f4" sourceRef="decision" targetRef="rejected"><conditionExpression>${decision == 'reject'}</conditionExpression></sequenceFlow>
+  </process>
+</definitions>

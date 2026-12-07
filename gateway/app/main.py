@@ -38,6 +38,7 @@ API_AUDIENCE = os.getenv("API_AUDIENCE", "dxos-api")
 UPSTREAMS = {
     "data": os.getenv("DATA_URL", "http://localhost:8001"),
     "workflow": os.getenv("WORKFLOW_URL", "http://localhost:8002"),
+    "apps": os.getenv("WORKFLOW_URL", "http://localhost:8002") + "/apps",
 }
 EXTRA_UPSTREAMS = json.loads(os.getenv("EXTRA_UPSTREAMS", "{}"))
 if not isinstance(EXTRA_UPSTREAMS, dict):
@@ -139,6 +140,12 @@ def health() -> dict:
 async def proxy(service: str, path: str, request: Request) -> Response:
     if service not in UPSTREAMS:
         raise HTTPException(status_code=404, detail="Unknown service")
+    # apps shares the workflow host: prevent normalization from escaping /apps.
+    if service == "apps" and (
+        any(segment in {".", ".."} for segment in path.split("/"))
+        or "\\" in path or "%" in path
+    ):
+        raise HTTPException(status_code=400, detail="Invalid application path")
     authorization = request.headers.get("authorization")
     public_tenant = public_tenant_for(service, path) if request.method == "GET" and not authorization else None
     claims = (
@@ -158,6 +165,8 @@ async def proxy(service: str, path: str, request: Request) -> Response:
     }
     if request.headers.get("content-type"):
         headers["Content-Type"] = request.headers["content-type"]
+    if service == "apps" and request.headers.get("idempotency-key"):
+        headers["Idempotency-Key"] = request.headers["idempotency-key"]
     url = f"{UPSTREAMS[service].rstrip('/')}/{path}"
     try:
         async with httpx.AsyncClient(timeout=30) as client:

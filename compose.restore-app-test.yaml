@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 HouHackathon-CHP
+# Additional restore override when compose.integration-test.yaml is included.
+services:
+  gateway:
+    environment:
+      CORS_ORIGINS: http://localhost:3000,http://localhost:19300
+  opencity-web:
+    build:
+      args:
+        VITE_DXOS_API_URL: http://localhost:19000
+        VITE_DXOS_AUTHORITY: http://localhost:19081/realms/dxos
+    ports: !override
+      - "127.0.0.1:19300:80"

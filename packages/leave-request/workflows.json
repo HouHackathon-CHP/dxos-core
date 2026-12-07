@@ -1,0 +1,32 @@
+{
+  "leave": {
+    "key": "leave",
+    "name": "Leave application",
+    "initial_state": "submitted",
+    "states": [
+      "submitted",
+      "approved",
+      "rejected"
+    ],
+    "transitions": [
+      {
+        "action": "approve",
+        "from_state": "submitted",
+        "to_state": "approved",
+        "roles": [
+          "leave_approver"
+        ],
+        "different_from_starter": true
+      },
+      {
+        "action": "reject",
+        "from_state": "submitted",
+        "to_state": "rejected",
+        "roles": [
+          "leave_approver"
+        ],
+        "different_from_starter": true
+      }
+    ]
+  }
+}

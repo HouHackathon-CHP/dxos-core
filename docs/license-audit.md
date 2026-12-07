@@ -25,6 +25,8 @@ Các tệp mã Python, Dockerfile, Compose và SQL trong repo có thông báo `S
 | Keycloak (identity/SSO) | 26.4.0 | [Apache-2.0](https://github.com/keycloak/keycloak/blob/26.4.0/LICENSE.txt) | Có |
 | PostgreSQL (dữ liệu giao dịch) | 16-alpine | [PostgreSQL License](https://www.postgresql.org/about/licence/) | Có |
 | SeaweedFS (lưu trữ đối tượng) | 4.48 | [Apache-2.0](https://github.com/seaweedfs/seaweedfs/blob/4.48/LICENSE) | Có ở cấp dự án |
+| Flowable (BPMN engine) | 7.2.0, image digest `bcb895b12a95` | [Apache-2.0](https://github.com/flowable/flowable-engine/blob/flowable-7.2.0/LICENSE) | Có ở cấp dự án; chưa kiểm toán toàn image |
+| ClamAV (file scanning) | 1.4.7 Debian 13 slim, nguồn digest `56c14eaafe55` | GPL-2.0; [third-party notices](https://docs.clamav.net/manual/Installing/Docker.html) | Có ở cấp engine; image runtime loại UnRAR qua multi-stage copy; chưa kiểm toán toàn image/chữ ký |
 | Python runtime / image nền | `python:3.12-slim` | [Bộ giấy phép Python](https://docs.python.org/3.12/license.html) và các gói Debian trong image | Chưa kết luận ở cấp toàn image |
 | FastAPI, PyJWT, SQLAlchemy | theo `requirements.txt` | MIT | Có |
 | Uvicorn, HTTPX | theo `requirements.txt` | BSD-3-Clause | Có |

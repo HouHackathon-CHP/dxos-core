@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0; Copyright 2026 HouHackathon-CHP -->
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" targetNamespace="urn:dxos:repair">
+  <process id="repair" name="Equipment repair" isExecutable="true">
+    <startEvent id="start"/>
+    <userTask id="assign" name="Dispatch request"/>
+    <parallelGateway id="split"/>
+    <userTask id="technical" name="Technical review"/>
+    <userTask id="safety" name="Safety review"/>
+    <parallelGateway id="join"/>
+    <userTask id="resolve" name="Resolve repair"/>
+    <boundaryEvent id="sla" attachedToRef="resolve" cancelActivity="true">
+      <timerEventDefinition><timeDuration>PT30S</timeDuration></timerEventDefinition>
+    </boundaryEvent>
+    <userTask id="escalated" name="Supervisor handles overdue request"/>
+    <endEvent id="end"/>
+    <sequenceFlow id="f1" sourceRef="start" targetRef="assign"/>
+    <sequenceFlow id="f2" sourceRef="assign" targetRef="split"/>
+    <sequenceFlow id="f3" sourceRef="split" targetRef="technical"/>
+    <sequenceFlow id="f4" sourceRef="split" targetRef="safety"/>
+    <sequenceFlow id="f5" sourceRef="technical" targetRef="join"/>
+    <sequenceFlow id="f6" sourceRef="safety" targetRef="join"/>
+    <sequenceFlow id="f7" sourceRef="join" targetRef="resolve"/>
+    <sequenceFlow id="f8" sourceRef="resolve" targetRef="end"/>
+    <sequenceFlow id="f9" sourceRef="sla" targetRef="escalated"/>
+    <sequenceFlow id="f10" sourceRef="escalated" targetRef="end"/>
+  </process>
+</definitions>

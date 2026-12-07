@@ -41,6 +41,25 @@ jobs:
       - name: Run tests
         run: python -m pytest -q
 
+  packages-integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Start isolated package stack
+        run: docker compose --env-file .env.example -p dxos-pnp-test -f compose.yaml -f compose.pnp-test.yaml up --build -d
+      - name: Exercise two declarative packages
+        run: python scripts/smoke_bpmn.py
+      - name: Show service status after failure
+        if: failure()
+        run: docker compose --env-file .env.example -p dxos-pnp-test -f compose.yaml -f compose.pnp-test.yaml ps
+      - name: Stop package stack
+        if: always()
+        run: docker compose --env-file .env.example -p dxos-pnp-test -f compose.yaml -f compose.pnp-test.yaml down --volumes
+
   integration:
     runs-on: ubuntu-24.04
     timeout-minutes: 15

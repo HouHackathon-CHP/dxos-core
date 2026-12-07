@@ -90,7 +90,151 @@ dxos-core/
 
 ---
 
+## Plug & Play thử nghiệm
+
+Nhánh `feature/core-plug-and-play` bổ sung gói model/form/workflow theo tenant,
+API `/api/apps`, hai gói mẫu và môi trường Docker riêng trên cổng 18000/18081.
+Workflow của gói hỗ trợ BPMN 2.0 qua Flowable 7.2.0. Engine chạy nội bộ và lưu
+process/task/timer trong PostgreSQL. API OpenCity và hồ sơ dùng JSON workflow cũ
+tiếp tục hoạt động.
+
+Chạy bản thử nghiệm riêng:
+
+```powershell
+docker compose --env-file .env.example -p dxos-pnp-test -f compose.yaml -f compose.pnp-test.yaml up --build -d
+python scripts/smoke_bpmn.py
+```
+
+Gateway: `http://localhost:18000`; Keycloak: `http://localhost:18081`.
+Script tạo user local `pnp-admin`, `pnp-citizen`, `pnp-repair`, `pnp-delegate`,
+`pnp-supervisor`, `pnp-approver` thuộc tenant `pnp`; mật khẩu là giá trị
+`DEMO_CITIZEN_PASSWORD` trong `.env.example`. Stack này có volume/project riêng.
+
+- `packages/equipment-repair-bpmn`: phân công → đánh giá kỹ thuật và an toàn
+  song song → hội tụ → xử lý; quá 30 giây ở bước xử lý thì timer chuyển cho giám sát.
+- `packages/leave-request-bpmn`: phê duyệt/từ chối qua exclusive gateway,
+  người lập không được tự duyệt.
+- Gói gồm `manifest.json`, `forms.json`, `workflows.json` và resource `.bpmn`.
+  CLI ghép XML vào bundle; cài gói không phải sửa code hoặc restart core.
+
+Lấy access token cho CLI (giữ token trong biến môi trường):
+
+```powershell
+$auth = Invoke-RestMethod -Method Post -Uri 'http://localhost:18081/realms/dxos/protocol/openid-connect/token' -Body @{grant_type='password'; client_id='dxos-cli'; username='pnp-admin'; password='replace-with-a-long-random-password'}
+$env:DXOS_TOKEN = $auth.access_token
+python scripts/packages.py --url http://localhost:18000/api/apps install packages/equipment-repair-bpmn
+python scripts/packages.py --url http://localhost:18000/api/apps list
+```
+
+Các endpoint sau nằm dưới `/api/apps`, nhận JWT và context tenant/role từ Gateway:
+
+| API | Chức năng |
+| --- | --- |
+| `POST /packages/validate`, `POST /packages` | Kiểm tra/cài gói, yêu cầu admin trong tenant |
+| `GET /packages`, `POST /packages/{id}/disable` | Liệt kê/vô hiệu hóa; giữ hồ sơ cũ |
+| `GET /packages/{id}/models/{model}/form` | Metadata biểu mẫu |
+| `POST /packages/{id}/models/{model}/cases` | Tạo hồ sơ, body `{"payload": {...}}`; hỗ trợ `Idempotency-Key` |
+| `GET /cases`, `GET /cases/{id}`, `PATCH /cases/{id}` | Hồ sơ, trạng thái, form và lịch sử theo phiên bản |
+| `POST /cases/{id}/actions/{action}?task_id={task}` | Hoàn thành task; chọn task cụ thể nếu nhiều task cùng action |
+| `POST /cases/{id}/tasks/{task}/delegate` | Ủy quyền, body `{"user":"Keycloak sub"}` |
+| `POST /cases/{id}/tasks/{task}/resolve` | Người được ủy quyền trả task về người giao |
+
+Chi tiết hồ sơ BPMN trả `bpmn.tasks` và `engine_history`. Các role nhận task phải
+được cấp trong Keycloak; người nhận ủy quyền phải cùng tenant, có quyền task và
+quyền đọc model, từng xác thực qua API gói để core biết định danh. Khi resolve,
+task quay lại người giao; chỉ người giao hoàn thành task. Role hiện tại và quy
+tắc người lập không tự duyệt được kiểm tra ở mỗi hành động.
+
+Mỗi hồ sơ giữ version gói và process definition riêng. Đổi gói phải tăng version;
+disable chỉ chặn tạo mới. Form hiện hỗ trợ string/integer/number/boolean và lựa
+chọn chuỗi. BPMN được giới hạn ở user task, gateway, sequence flow và timer;
+script/service task, extension và biểu thức tùy ý bị chặn. Đây là runtime headless,
+chưa có UI modeler hoặc frontend tự dựng form.
+
+Flowable là nguồn trạng thái BPMN; API đối soát trạng thái/task từ engine khi đọc.
+Giao dịch engine và metadata core độc lập, không có distributed transaction.
+Nếu mất phản hồi lúc start, API trả `case_id`; dùng lại `Idempotency-Key` hoặc đọc
+case đó để đối soát theo business key. Khi chưa xác định engine đã start hay chưa,
+core trả 503 và không tự start lần hai; quản trị viên cần kiểm tra engine nếu tình
+trạng này kéo dài. Task/timer history trong engine hỗ trợ đối soát khi request thất bại.
+
+```powershell
+docker compose --env-file .env.example -p dxos-pnp-test -f compose.yaml -f compose.pnp-test.yaml down
+```
+
 ## Hướng dẫn Cài đặt & Khởi chạy <a id="cai-dat"></a>
+
+### Stack tích hợp để kiểm thử
+
+```powershell
+docker compose --env-file .env.example -p dxos-pnp-test -f compose.yaml -f compose.pnp-test.yaml -f compose.integration-test.yaml up --build -d
+python scripts/smoke_full_stack.py
+```
+
+Web ở `http://localhost:18300/apps`, Gateway ở `18000`, Keycloak ở `18081`.
+Smoke tạo tài khoản demo `pnp-citizen`, `pnp-admin`, `pnp-approver`, `pnp-unit`,
+`pnp-dispatcher`; mật khẩu `DEMO_CITIZEN_PASSWORD` trong `.env.example`.
+Gói mới có giao diện tạo hồ sơ và xử lý task trực tiếp. Admin cài gói bằng cách
+chọn manifest/forms/workflows JSON và resource BPMN trong mục **Cài đặt ứng dụng**.
+
+Phản ánh OpenCity mới dùng Flowable bên dưới API `/instances` hiện có. Hạn phân
+công được đưa vào timer BPMN; phân công lại sẽ tạo lại timer theo hạn mới. Trạng
+thái `assigned` vẫn được giữ khi leo thang để app Android tương thích; phản hồi
+bổ sung `sla_escalated`. Các instance JSON cũ vẫn tiếp tục chạy theo định nghĩa cũ.
+
+Tệp được ClamAV quét qua INSTREAM trước khi ghi vào SeaweedFS. Không có chế độ bỏ
+qua scanner: phát hiện mã độc trả 422; scanner lỗi/chưa sẵn sàng trả 503 và không
+lưu tệp. Backend quét trước khi tạo phản ánh có ảnh, sau đó Data API quét lại lúc
+lưu. Đây là quét theo cơ sở nhận diện của ClamAV, không bảo đảm phát hiện mọi mã độc.
+
+### Phục hồi, sao lưu và diễn tập restore
+
+Flowable dùng business key `dxos:{id}` với unique index theo tenant trong lịch sử
+process. Với PostgreSQL, API có thể đối soát và thử lại start sau lỗi mạng mà
+không tạo process thứ hai; không xóa lịch sử engine khi còn hồ sơ tham chiếu.
+Admin có thể chạy `python scripts/packages.py --url http://localhost:18000/api/apps reconcile`
+với `DXOS_TOKEN` để đối soát hồ sơ gói. `python scripts/smoke_resilience.py` dừng/
+khởi động lại riêng Flowable và ClamAV của stack `dxos-pnp-test` để kiểm tra phục hồi.
+
+Backup tạm dừng các dịch vụ ghi của project được chỉ định để tạo snapshot nhất
+quán, rồi tự khởi động lại. Gồm ba database core, tệp SeaweedFS và SQLite OpenCity
+nếu có volume ứng dụng; không chứa secret, trọng số AI hoặc cơ sở chữ ký ClamAV.
+Backup chứa dữ liệu nhạy cảm của ứng dụng nên cần lưu ở kho được mã hóa và giới hạn
+truy cập. SHA256 kiểm tra tính toàn vẹn, không thay cho chữ ký hay mã hóa.
+
+```powershell
+python scripts/backup.py --project dxos-pnp-test -f compose.yaml -f compose.pnp-test.yaml -f compose.integration-test.yaml backup ../artifacts/backups/pnp-demo
+python scripts/backup.py --project dxos-pnp-test verify ../artifacts/backups/pnp-demo
+```
+
+Restore chỉ chấp nhận project mới có hậu tố `-restore-drill`, chưa có container/
+volume. Khi restore cả app, build trước cấu hình UI trỏ sang các cổng riêng:
+
+```powershell
+docker compose --env-file .env.example -p dxos-pnp-test-restore-drill -f compose.yaml -f compose.pnp-test.yaml -f compose.integration-test.yaml -f compose.restore-test.yaml -f compose.restore-app-test.yaml build
+python scripts/backup.py --project dxos-pnp-test-restore-drill -f compose.yaml -f compose.pnp-test.yaml -f compose.integration-test.yaml -f compose.restore-test.yaml -f compose.restore-app-test.yaml restore ../artifacts/backups/pnp-demo
+```
+
+Stack khôi phục dùng Gateway `19000`, Keycloak `19081`, Web `19300`.
+Kiểm tra hồ sơ, task và tệp đính kèm qua API trước khi dùng bản backup để vận hành.
+`python scripts/verify_restore.py` đối chiếu report/case IDs, dữ liệu, metadata
+SQLite, process ID và SHA256 của ảnh giữa stack kiểm thử nguồn và bản khôi phục.
+
+Kiểm thử giao diện nằm ở repo frontend: `npm run test:e2e` sau khi chạy smoke
+stack tích hợp; có thể dùng `E2E_CHROME_PATH` trỏ Chrome đã cài hoặc cài Chromium
+qua Playwright. Kiểm thử đăng nhập thật bằng các tài khoản demo và tạo dữ liệu thử.
+
+### Đóng gói bản phát hành để duyệt
+
+```powershell
+python scripts/package_release.py --version 0.2.0-preview --include-apps --output ../artifacts/releases/0.2.0-preview
+```
+
+Tạo source `.tar.gz`, bundle nguồn bốn repo theo cấu trúc thư mục anh em,
+`release.json`, SBOM CycloneDX cho dependency Python trực tiếp của core/image refs
+và `SHA256SUMS`. SBOM này chưa liệt kê toàn bộ dependency gián tiếp hoặc bên trong
+image. Archive chứa cả thay đổi chưa commit; manifest ghi rõ base commit và trạng
+thái working tree. Lệnh không tạo tag, không push và không công bố GitHub Release.
 
 Yêu cầu: **Docker** (Linux engine) và **Python 3.10+**.
 
