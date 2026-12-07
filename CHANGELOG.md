@@ -7,6 +7,10 @@ và dự án này tuân thủ [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## Chưa phát hành
 
+### Tài liệu kiến trúc runtime
+
+- Đồng bộ mô hình core headless, gói khai báo tùy chọn và ứng dụng chuyên ngành có code riêng; mô tả BPMN, quét tệp, giao diện gói, kiểm thử và giới hạn hiện tại.
+
 ### Đã thêm
 
 - Phản ánh OpenCity mới chạy BPMN sau API tương thích, timer theo hạn phân công,
