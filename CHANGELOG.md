@@ -59,8 +59,19 @@ và dự án này tuân thủ [Semantic Versioning](https://semver.org/spec/v2.0
 ### Bảo trì
 - **compliance**: REUSE/SPDX headers, community templates, one-command stack and core tests - Nguyễn Hà Phương ([@ourstorycomic](https://github.com/ourstorycomic)) in [7575555](https://github.com/HouHackathon-CHP/dxos-core/commit/75755555c45d16c3cca8795a1d31fdd014f9e457)
 
+### Các thay đổi khác
+- Merge pull request #24 from HouHackathon-CHP/dev - Nguyễn Hà Phương ([@ourstorycomic](https://github.com/ourstorycomic)) in [5e61f15](https://github.com/HouHackathon-CHP/dxos-core/commit/5e61f15d923cd550038f69bd1763f7d302a50cae)
+- Merge remote-tracking branch 'origin/main' into feature/core-plug-and-play - Trần Trọng Chiến ([@blueMonkey23](https://github.com/blueMonkey23)) in [0f8c6f1](https://github.com/HouHackathon-CHP/dxos-core/commit/0f8c6f13ac9e492617caecc6b53f03a060ed2bf4)
+
 ### Tài liệu
+- **changelog**: update CHANGELOG.md [skip ci] - github-actions[bot] in [b142dd6](https://github.com/HouHackathon-CHP/dxos-core/commit/b142dd64d7991be5d9952500cb828d8f4a1c4ef8)
 - **changelog**: update CHANGELOG.md [skip ci] - github-actions[bot] in [78ee281](https://github.com/HouHackathon-CHP/dxos-core/commit/78ee2813e5f8369ed486d3afa7bbdc0cc87acdf2)
+
+### Đã sửa
+- **test**: reconcile upstream service fixtures and REUSE metadata - Trần Trọng Chiến ([@blueMonkey23](https://github.com/blueMonkey23)) in [59769ac](https://github.com/HouHackathon-CHP/dxos-core/commit/59769ac9498aa5c78eeabeb8d55623b58e8b045d)
+
+### Đã thêm
+- **core**: add plug-and-play BPMN runtime and secure file handling - Trần Trọng Chiến ([@blueMonkey23](https://github.com/blueMonkey23)) in [15369bf](https://github.com/HouHackathon-CHP/dxos-core/commit/15369bf41c7e2f84fe1fd8e8a2902f286544b990)
 ## [1.2.2] - 2026-12-06
 
 ### CI/CD
@@ -89,10 +100,10 @@ và dự án này tuân thủ [Semantic Versioning](https://semver.org/spec/v2.0
 
 ### Các thay đổi khác
 - Merge pull request #6 from HouHackathon-CHP/dev - Nguyễn Hà Phương ([@ourstorycomic](https://github.com/ourstorycomic)) in [73af7cd](https://github.com/HouHackathon-CHP/dxos-core/commit/73af7cd650835da742c376f05ec2b99de9896170)
-- Configure citizen self-registration in Keycloak - Trần Trọng Chiến ([@blueMonkey23](https://github.com/blueMonkey23)) in [4c8cb31](https://github.com/HouHackathon-CHP/dxos-core/commit/4c8cb3168ff8352e746a2aa92800460a04baea74)
-- Keep civic AI outside DX-OS core - Trần Trọng Chiến ([@blueMonkey23](https://github.com/blueMonkey23)) in [69a8ad1](https://github.com/HouHackathon-CHP/dxos-core/commit/69a8ad1325ca5783b876c50201caf89644e935d7)
 - Merge pull request #7 from HouHackathon-CHP/feature/citizen-registration - Nguyễn Hà Phương ([@ourstorycomic](https://github.com/ourstorycomic)) in [69e3953](https://github.com/HouHackathon-CHP/dxos-core/commit/69e39533610e57f26fe320f87f4426aa0e8280c9)
 - Configure citizen self-registration in Keycloak - Trần Trọng Chiến ([@blueMonkey23](https://github.com/blueMonkey23)) in [80ca1f9](https://github.com/HouHackathon-CHP/dxos-core/commit/80ca1f9fa2232c32637389236d09170965af90d8)
+- Configure citizen self-registration in Keycloak - Trần Trọng Chiến ([@blueMonkey23](https://github.com/blueMonkey23)) in [4c8cb31](https://github.com/HouHackathon-CHP/dxos-core/commit/4c8cb3168ff8352e746a2aa92800460a04baea74)
+- Keep civic AI outside DX-OS core - Trần Trọng Chiến ([@blueMonkey23](https://github.com/blueMonkey23)) in [69a8ad1](https://github.com/HouHackathon-CHP/dxos-core/commit/69a8ad1325ca5783b876c50201caf89644e935d7)
 - Merge pull request #5 from HouHackathon-CHP/dev - Trần Trọng Chiến ([@blueMonkey23](https://github.com/blueMonkey23)) in [4a55495](https://github.com/HouHackathon-CHP/dxos-core/commit/4a55495b09834e4602fb136f779706070c41882c)
 - Document per-role demo credentials in core env - Trần Trọng Chiến ([@blueMonkey23](https://github.com/blueMonkey23)) in [ace8408](https://github.com/HouHackathon-CHP/dxos-core/commit/ace8408b85a93a6e14c9d41697bed2e9a4ffa9cb)
 - Document optional WAQI token in core env example - Trần Trọng Chiến ([@blueMonkey23](https://github.com/blueMonkey23)) in [25c3ab5](https://github.com/HouHackathon-CHP/dxos-core/commit/25c3ab5d775fe66db9eab22525f5fdce1faf611d)
