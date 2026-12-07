@@ -7,6 +7,13 @@ và dự án này tuân thủ [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## Chưa phát hành
 
+### Bảo trì
+- **compliance**: REUSE/SPDX headers, community templates, one-command stack and core tests - Nguyễn Hà Phương ([@ourstorycomic](https://github.com/ourstorycomic)) in [7575555](https://github.com/HouHackathon-CHP/dxos-core/commit/75755555c45d16c3cca8795a1d31fdd014f9e457)
+
+### Tài liệu
+- **changelog**: update CHANGELOG.md [skip ci] - github-actions[bot] in [78ee281](https://github.com/HouHackathon-CHP/dxos-core/commit/78ee2813e5f8369ed486d3afa7bbdc0cc87acdf2)
+## [1.2.2] - 2026-12-06
+
 ### CI/CD
 - **changelog**: only commit the changelog from branch runs - Nguyễn Hà Phương ([@ourstorycomic](https://github.com/ourstorycomic)) in [7fba673](https://github.com/HouHackathon-CHP/dxos-core/commit/7fba67360f9c87019a8cbbf8558e7cdd8a37cd2e)
 ## [1.2.0] - 2026-12-06
