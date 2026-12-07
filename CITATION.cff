@@ -1,0 +1,25 @@
+# SPDX-FileCopyrightText: 2026 HouHackathon-CHP
+# SPDX-License-Identifier: Apache-2.0
+
+cff-version: 1.2.0
+message: "Nếu dùng phần mềm này, vui lòng trích dẫn như sau. If you use this software, please cite it as below."
+title: "DX-OS Core and OpenCity: an open-source digital transformation platform for Vietnamese cities"
+type: software
+authors:
+  - family-names: "Trần"
+    given-names: "Trọng Chiến"
+  - family-names: "Trương"
+    given-names: "Ngọc Hiểu"
+  - family-names: "Nguyễn"
+    given-names: "Hà Phương"
+repository-code: "https://github.com/HouHackathon-CHP/dxos-core"
+url: "https://opencity.id.vn"
+license: Apache-2.0
+version: "1.2.2"
+date-released: "2026-12-07"
+keywords:
+  - digital-transformation
+  - smart-city
+  - open-source
+  - keycloak
+  - fastapi

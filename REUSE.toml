@@ -1,0 +1,12 @@
+# SPDX-FileCopyrightText: 2026 HouHackathon-CHP
+# SPDX-License-Identifier: Apache-2.0
+
+# Licensing of files that cannot carry an in-file header.
+# See https://reuse.software/spec-3.3/ and run `reuse lint` to verify.
+version = 1
+
+[[annotations]]
+path = ["CHANGELOG.md", "NOTICE", "**/*.png", "**/*.jpg", "**/*.jpeg", "**/*.svg", "**/*.ico", "**/*.json", "**/*.webp"]
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 HouHackathon-CHP"
+SPDX-License-Identifier = "Apache-2.0"

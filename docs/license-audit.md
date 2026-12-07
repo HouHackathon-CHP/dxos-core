@@ -1,3 +1,8 @@
+<!-- SPDX-FileCopyrightText: 2026 HouHackathon-CHP
+     SPDX-License-Identifier: Apache-2.0 -->
+
+<!-- REUSE-IgnoreStart -->
+
 <!-- Copyright 2026 HouHackathon-CHP
 
  Licensed under the Apache License, Version 2.0 (the "License");
@@ -74,3 +79,5 @@ Tổng số gói chỉ là kết quả nhận diện của phiên bản scanner 
 - Khóa toàn bộ thư viện Python gián tiếp trước bản demo/nộp. Các thư viện trực tiếp và image đã khóa phiên bản/digest, nhưng dependency Python gián tiếp vẫn có thể nhận bản mới và đổi inventory.
 - Lưu notice/license của phụ thuộc khi đóng gói hoặc phân phối image. Apache-2.0 và LGPL-3.0 có nghĩa vụ kèm theo giấy phép và thông báo thích hợp.
 - Kiểm tra lại giấy phép của mỗi thành phần mới trước khi thêm vào Compose hoặc requirements. Ví dụ công nghệ trong [đề OLP](https://vfossa.vn/tin-tuc/de-thi-phan-mem-nguon-mo-olp-2026-798.html) không phải chứng nhận OSI cho từng sản phẩm.
+
+<!-- REUSE-IgnoreEnd -->

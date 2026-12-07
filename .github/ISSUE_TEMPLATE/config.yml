@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: 2026 HouHackathon-CHP
+# SPDX-License-Identifier: Apache-2.0
+
+blank_issues_enabled: false
+contact_links:
+  - name: "Tài liệu / Documentation"
+    url: https://houhackathon-chp.github.io/opencity-documents/
+    about: "Hướng dẫn cài đặt, kiến trúc và API. / Setup, architecture and API guides."
+  - name: "Báo lỗ hổng bảo mật / Report a vulnerability"
+    url: https://github.com/HouHackathon-CHP/dxos-core/security/advisories/new
+    about: "Báo riêng tư qua GitHub Security Advisory. / Report privately via a GitHub Security Advisory."
