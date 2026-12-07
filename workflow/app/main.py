@@ -131,7 +131,7 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="DX-OS Workflow API", docs_url=None, redoc_url=None, lifespan=lifespan)
+app = FastAPI(title="DX-OS Workflow API", docs_url="/docs", redoc_url="/redoc", openapi_url="/openapi.json", lifespan=lifespan)
 
 
 def db_session():

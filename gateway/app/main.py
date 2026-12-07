@@ -12,6 +12,7 @@ import httpx
 import jwt
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.openapi.utils import get_openapi
 from fastapi.responses import Response
 from jwt import PyJWKClient
 
@@ -63,7 +64,14 @@ for service, definition in PUBLIC_GET_ROUTES.items():
 INTERNAL_SECRET = os.getenv("INTERNAL_GATEWAY_SECRET", "")
 JWK_CLIENT = PyJWKClient(JWKS_URL, cache_keys=True, timeout=5)
 
-app = FastAPI(title="DX-OS API Gateway", docs_url=None, redoc_url=None)
+app = FastAPI(
+    title="DX-OS Core API",
+    description="Tài liệu OpenAPI tổng hợp cho DX-OS Core (Gateway, Data, Object Store, Workflow & Plug-and-Play Packages).",
+    version="1.0.0",
+    docs_url="/docs",
+    redoc_url="/redoc",
+    openapi_url="/openapi.json",
+)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=CORS_ORIGINS,
@@ -124,6 +132,65 @@ def public_tenant_for(service: str, path: str) -> str | None:
 @app.get("/health")
 def health() -> dict:
     return {"status": "ok", "service": "gateway"}
+
+
+def _merge_upstream_openapi(schema: dict, service_url: str, path_prefix: str, default_tag: str) -> None:
+    try:
+        with httpx.Client(timeout=2.5) as client:
+            resp = client.get(f"{service_url.rstrip('/')}/openapi.json")
+            if resp.status_code != 200:
+                return
+            upstream = resp.json()
+    except Exception:
+        return
+
+    schemas = schema.setdefault("components", {}).setdefault("schemas", {})
+    schemas.update(upstream.get("components", {}).get("schemas", {}))
+    paths = schema.setdefault("paths", {})
+    for raw_path, methods in upstream.get("paths", {}).items():
+        if raw_path == "/health":
+            continue
+        if path_prefix == "/api/workflow" and raw_path.startswith("/apps"):
+            full_path = f"/api{raw_path}"
+            tag = "Plug-and-Play Apps"
+        else:
+            full_path = f"{path_prefix}{raw_path}"
+            tag = default_tag
+        tagged_methods = {}
+        for m, spec in methods.items():
+            if isinstance(spec, dict):
+                item = dict(spec)
+                item.setdefault("tags", [tag])
+                tagged_methods[m] = item
+            else:
+                tagged_methods[m] = spec
+        paths[full_path] = tagged_methods
+
+
+def custom_openapi() -> dict:
+    if app.openapi_schema:
+        return app.openapi_schema
+    schema = get_openapi(
+        title=app.title,
+        version=app.version,
+        description=app.description,
+        routes=app.routes,
+    )
+    _merge_upstream_openapi(schema, UPSTREAMS["data"], "/api/data", "Data & Object Store")
+    _merge_upstream_openapi(schema, UPSTREAMS["workflow"], "/api/workflow", "Workflow")
+    security_schemes = schema.setdefault("components", {}).setdefault("securitySchemes", {})
+    security_schemes["BearerAuth"] = {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Dán Keycloak access_token (không cần gõ chữ Bearer).",
+    }
+    schema["security"] = [{"BearerAuth": []}]
+    app.openapi_schema = schema
+    return schema
+
+
+app.openapi = custom_openapi
 
 
 @app.api_route(
