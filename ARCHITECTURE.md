@@ -9,17 +9,17 @@
 
 | Tầng | Repository | Vai trò | Ngôn ngữ chính |
 | --- | --- | --- | --- |
-| 1. Lõi | [`dxos-core`](https://github.com/HouHackathon-CHP/dxos-core) | Định danh, API Gateway, dữ liệu, tệp, workflow. Không chứa nghiệp vụ. | Python, Keycloak |
-| 2. Nghiệp vụ | [`opencity-backend`](https://github.com/HouHackathon-CHP/opencity-backend) | API đô thị: phản ánh, xe buýt, không khí, y tế, giáo dục, du lịch, đỗ xe, xã/phường... | Python (FastAPI) |
-| 2. Nghiệp vụ | [`opencity-ai`](https://github.com/HouHackathon-CHP/opencity-ai) | Phân loại phản ánh (Multilingual E5), nhận dạng giọng nói (PhoWhisper), đọc xác nhận (VieNeu-TTS) | Python (ONNX Runtime) |
-| 3. Ứng dụng | [`opencity-frontend`](https://github.com/HouHackathon-CHP/opencity-frontend) | Cổng web cho công dân và cán bộ | TypeScript (React) |
-| 3. Ứng dụng | [`opencity-mobile`](https://github.com/HouHackathon-CHP/opencity-mobile) | Ứng dụng Android cho công dân | Kotlin (Jetpack Compose) |
+| 1. Lõi | [`dxos-core`](https://github.com/HouHackathon-CHP/dxos-core) | Định danh, API Gateway, dữ liệu, tệp, workflow. Bộ thực thi dùng chung; kèm gói/định nghĩa minh họa. | Python, Keycloak |
+| 3. Nghiệp vụ chuyên ngành | [`opencity-backend`](https://github.com/HouHackathon-CHP/opencity-backend) | API đô thị: phản ánh, xe buýt, không khí, y tế, giáo dục, du lịch, đỗ xe, xã/phường... | Python (FastAPI) |
+| 3. Nghiệp vụ chuyên ngành | [`opencity-ai`](https://github.com/HouHackathon-CHP/opencity-ai) | Phân loại phản ánh (Multilingual E5), nhận dạng giọng nói (PhoWhisper), đọc xác nhận (VieNeu-TTS) | Python (ONNX Runtime) |
+| 2/3. Giao diện dùng chung/chuyên ngành | [`opencity-frontend`](https://github.com/HouHackathon-CHP/opencity-frontend) | Cổng web cho công dân và cán bộ | TypeScript (React) |
+| 2/3. Giao diện dùng chung/chuyên ngành | [`opencity-mobile`](https://github.com/HouHackathon-CHP/opencity-mobile) | Ứng dụng Android cho công dân | Kotlin (Jetpack Compose) |
 | Tài liệu | [`opencity-documents`](https://github.com/HouHackathon-CHP/opencity-documents) | Trang tài liệu MkDocs | Markdown |
 | Tổ chức | [`.github`](https://github.com/HouHackathon-CHP/.github) | Hồ sơ tổ chức, mẫu cộng đồng mặc định | Markdown |
 
 ### Vì sao lõi nhỏ
 
-`dxos-core` cố ý chỉ chứa những gì mọi hệ thống chuyển đổi số đều cần: đăng nhập, cổng bảo mật, lưu bản ghi có lịch sử, lưu tệp và máy trạng thái. Tỉnh/thành hoặc lĩnh vực khác có thể dùng lại nguyên lõi mà không phải gỡ nghiệp vụ đô thị của OpenCity ra. Mô hình AI và nghiệp vụ chạy ngoài lõi để lõi không phụ thuộc GPU, mô hình hay quy tắc địa phương.
+`dxos-core` cố ý chỉ chứa những gì mọi hệ thống chuyển đổi số đều cần: đăng nhập, cổng bảo mật, lưu bản ghi có lịch sử, lưu tệp, quét mã độc và workflow BPMN (cùng JSON legacy). Tỉnh/thành hoặc lĩnh vực khác có thể dùng lại nguyên lõi mà không phải gỡ nghiệp vụ đô thị của OpenCity ra. Mô hình AI và nghiệp vụ chạy ngoài lõi để lõi không phụ thuộc GPU, mô hình hay quy tắc địa phương.
 
 Tách repo giúp mỗi phần có vòng đời phát hành, CI và giấy phép phụ thuộc riêng. Để người mới không phải tự ghép, [`scripts/bootstrap.sh`](scripts/bootstrap.sh) dựng toàn bộ bằng một lệnh.
 
@@ -36,13 +36,19 @@ flowchart LR
   BE --> WF
   BE --> AI[opencity-ai]
   D --> PG[(PostgreSQL)]
-  D --> S3[(SeaweedFS S3)]
+  GW --> APPS[Package runtime]
+  APPS --> F[Flowable BPMN]
+  APPS --> PG
+  WF --> F
+  F --> PG
+  D --> AV[ClamAV]
+  AV --> S3[(SeaweedFS S3)]
   WF --> PG
 ```
 
 1. Ứng dụng đăng nhập qua Keycloak (OIDC + PKCE S256) và nhận JWT `RS256`.
 2. Gateway kiểm tra chữ ký JWT qua JWKS, rồi gắn `X-DXOS-User`, `X-DXOS-Tenant`, `X-DXOS-Unit`, `X-DXOS-Roles` và secret nội bộ. Dịch vụ phía sau không tin header từ Internet.
-3. Gateway chuyển yêu cầu theo tiền tố: `/api/data`, `/api/workflow` vào lõi; `/api/opencity` vào backend nghiệp vụ.
+3. Gateway chuyển yêu cầu theo tiền tố: `/api/data`, `/api/workflow`, `/api/apps` vào lõi; `/api/opencity` vào backend nghiệp vụ.
 4. Các route GET công khai được khai báo rõ trong `PUBLIC_GET_ROUTES` và gắn vào một tenant cố định.
 
 ## Ranh giới tin cậy
@@ -68,3 +74,11 @@ Script tải 4 repo cạnh nhau rồi chạy `docker compose up --build -d` tron
 ## Phát hành và triển khai
 
 Mỗi repo phát hành bằng tag SemVer chung (ví dụ `1.2.2`). Máy chủ demo chỉ triển khai một phiên bản khi cả bốn repo `dxos-core`, `opencity-ai`, `opencity-backend`, `opencity-frontend` có release cùng tag và CI ở commit đó chạy thành công.
+
+## Phạm vi plug-and-play
+
+Theo khung DX-OS, Tầng 2 là năng lực H-P-D-I dùng chung, Tầng 3 là ứng dụng chuyên ngành. Repo không tương ứng một-một với tầng: `/apps` là giao diện chung, còn các trang đô thị là trải nghiệm chuyên ngành. AI hiện phục vụ OpenCity, chưa phải trợ lý dùng chung cho mọi lĩnh vực.
+
+Gói `dxos.bizapp.v1` cài model/form/role/BPMN theo tenant, giữ revision cho từng hồ sơ và dùng UI chung. Ứng dụng phức tạp vẫn giữ backend/frontend riêng qua `EXTRA_UPSTREAMS` và API core. Mapping upstream được áp dụng lúc triển khai; không tự đăng ký service hoặc sinh code nghiệp vụ.
+
+Đã có Flowable, ClamAV trước storage, backup/restore drill và đóng gói nguồn. Chưa có SDK/registry động, connector service task tùy ý, hash-chain, hot/cold archive, MQTT/NGSI-LD hoặc RAG chung theo tenant. Gói BPMN bị giới hạn grammar; không phải môi trường chạy plugin code.

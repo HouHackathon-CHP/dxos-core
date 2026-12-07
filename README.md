@@ -37,7 +37,7 @@
 
 **DX-OS Core** là tầng hạ tầng lõi *headless* được thiết kế cho bài toán **OLP 2026 — DX-OS Open-Core**. Thay vì để mỗi ứng dụng chuyển đổi số phải xây dựng lại từ đầu hệ thống đăng nhập, phân quyền, cổng API, lưu trữ dữ liệu hay quy trình xử lý hồ sơ, `dxos-core` tách riêng toàn bộ năng lực nền tảng dùng chung vào một lõi độc lập.
 
-Điểm cốt lõi của `dxos-core` là **hoàn toàn không chứa nghiệp vụ cụ thể** (không giao diện người dùng, không quy tắc đô thị cứng). Mọi domain backend bên ngoài — như [`opencity-backend`](https://github.com/HouHackathon-CHP/opencity-backend), cổng web [`opencity-frontend`](https://github.com/HouHackathon-CHP/opencity-frontend) và ứng dụng [`opencity-mobile`](https://github.com/HouHackathon-CHP/opencity-mobile) — đều gắn vào qua `EXTRA_UPSTREAMS` của API Gateway.
+`dxos-core` cung cấp **dịch vụ headless dùng chung**, kèm các gói và định nghĩa quy trình minh họa. Backend riêng như [`opencity-backend`](https://github.com/HouHackathon-CHP/opencity-backend) được định tuyến bằng `EXTRA_UPSTREAMS`. Web và Android là client gọi API qua Gateway; chúng không phải upstream backend. Giao diện `/apps` ở repo frontend dùng bộ thực thi gói qua `/api/apps`.
 
 > **Tài liệu kỹ thuật đầy đủ (Kiến trúc, Cài đặt Local, API & Bảo mật):** [https://houhackathon-chp.github.io/opencity-documents/](https://houhackathon-chp.github.io/opencity-documents/)
 
@@ -50,7 +50,7 @@ dxos-core/
 ├── identity/          # Keycloak 26.4 realm config (OIDC + PKCE, tenant_id, unit_id, roles)
 ├── gateway/           # FastAPI API Edge (verify RS256 JWKS, CORS, routing, X-DXOS-* headers)
 ├── data/              # Structured JSON records (PostgreSQL) & S3 objects (SeaweedFS)
-├── workflow/          # JSON State-Graph workflow engine & transition history (PostgreSQL)
+├── workflow/          # Flowable BPMN, declarative package runtime & legacy JSON workflows
 ├── postgres-init/     # Khởi tạo 3 database độc lập: dxos_identity, dxos_data, dxos_workflow
 ├── scripts/smoke.py   # Kiểm thử tự động Keycloak, Gateway, Data, Object Store & Workflow
 ├── docs/              # Kiểm toán giấy phép OSI (license-audit.md)
@@ -62,7 +62,7 @@ dxos-core/
 | `identity/` | Keycloak `26.4.0` + PostgreSQL | Quản lý đăng nhập SSO (OIDC + PKCE S256 cho `dxos-web`, `dxos-mobile`, `dxos-cli`) và phân quyền vai trò theo `tenant_id`, `unit_id`. |
 | `gateway/` | FastAPI + PyJWT + httpx | Cửa ngõ duy nhất tại `:8000`. Xác thực chữ ký `RS256` qua Keycloak JWKS, kiểm soát CORS, mở Public GET allowlist (`PUBLIC_GET_ROUTES`), tiêm `X-DXOS-*` và `X-Internal-Secret`. |
 | `data/` | FastAPI + PostgreSQL 16 + SeaweedFS | Lưu trữ bản ghi JSON phân tách theo tenant kèm lịch sử thay đổi (`history`) và upload/download tệp đính kèm chuẩn S3 (`dxos-objects`). |
-| `workflow/` | FastAPI + PostgreSQL 16 | Thực thi máy trạng thái định nghĩa bằng JSON (ví dụ `report-handling`), chặn chuyển bước sai quyền/sai trạng thái và ghi nhật ký chuyển bước. |
+| `workflow/` | FastAPI + PostgreSQL 16 | API workflow và gói nghiệp vụ: BPMN qua Flowable 7.2.0, tương thích instance JSON cũ, kiểm tra quyền và ghi lịch sử. |
 
 ---
 
@@ -78,9 +78,11 @@ dxos-core/
 
 ---
 
-## Plug & Play thử nghiệm
+## Gói nghiệp vụ khai báo (Plug & Play)
 
-Nhánh `feature/core-plug-and-play` bổ sung gói model/form/workflow theo tenant,
+Core hỗ trợ cả gói biểu mẫu–hồ sơ–quy trình và ứng dụng có backend/frontend riêng qua API. Manifest là tùy chọn, không thay thế mọi nghiệp vụ chuyên ngành. Xem [kiến trúc](ARCHITECTURE.md) và [hướng dẫn tích hợp](https://houhackathon-chp.github.io/opencity-documents/architecture/application-integration/).
+
+Bộ thực thi gói nghiệp vụ bổ sung gói model/form/workflow theo tenant,
 API `/api/apps`, hai gói mẫu và môi trường Docker riêng trên cổng 18000/18081.
 Workflow của gói hỗ trợ BPMN 2.0 qua Flowable 7.2.0. Engine chạy nội bộ và lưu
 process/task/timer trong PostgreSQL. API OpenCity và hồ sơ dùng JSON workflow cũ
@@ -137,7 +139,7 @@ Mỗi hồ sơ giữ version gói và process definition riêng. Đổi gói ph�
 disable chỉ chặn tạo mới. Form hiện hỗ trợ string/integer/number/boolean và lựa
 chọn chuỗi. BPMN được giới hạn ở user task, gateway, sequence flow và timer;
 script/service task, extension và biểu thức tùy ý bị chặn. Đây là runtime headless,
-chưa có UI modeler hoặc frontend tự dựng form.
+chưa có UI modeler. Giao diện `/apps` trong repo frontend tự dựng form và thao tác từ metadata; core vẫn chỉ cung cấp API.
 
 Flowable là nguồn trạng thái BPMN; API đối soát trạng thái/task từ engine khi đọc.
 Giao dịch engine và metadata core độc lập, không có distributed transaction.
@@ -282,7 +284,7 @@ python scripts\smoke_app.py
 * **Workflow API**: `GET /api/workflow/definitions`, `POST /api/workflow/instances`, `GET /api/workflow/instances/{id}`, `POST /api/workflow/instances/{id}/actions/{action}`.
 * **Gắn Domain Backend & AI riêng**: Khai báo `EXTRA_UPSTREAMS='{"opencity":"http://opencity-backend:8000"}'` và `PUBLIC_GET_ROUTES` trên Gateway. Các dịch vụ AI chuyên biệt (như [OpenCity AI](https://github.com/HouHackathon-CHP/opencity-ai)) chạy tách rời ngoài lõi để giữ `dxos-core` hoàn toàn *headless*.
 
-> **Phạm vi nguyên mẫu**: Đây là tầng lõi đầu tiên phục vụ cuộc thi [OLP 2026 DX-OS](https://vfossa.vn/tin-tuc/de-thi-phan-mem-nguon-mo-olp-2026-798.html). Không mở trực tiếp cấu hình Compose phát triển này ra Internet khi chưa bổ sung quét mã độc tệp tải lên, rate limiting, cơ chế backup và quản lý secret production.
+> **Phạm vi nguyên mẫu**: Đây là tầng lõi đầu tiên phục vụ cuộc thi [OLP 2026 DX-OS](https://vfossa.vn/tin-tuc/de-thi-phan-mem-nguon-mo-olp-2026-798.html). Không mở trực tiếp cấu hình Compose phát triển này ra Internet khi chưa cấu hình TLS, rate limiting, lịch backup, giám sát và quản lý secret production. ClamAV và script backup/restore đã có; cần cấu hình vận hành và diễn tập phù hợp môi trường.
 
 ---
 
