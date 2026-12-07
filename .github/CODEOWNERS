@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: 2026 HouHackathon-CHP
+# SPDX-License-Identifier: Apache-2.0
+
+# Người duyệt mặc định / Default reviewers.
+# Trương Ngọc Hiểu (@hieutnago): AI & MLOps
+# Trần Trọng Chiến (@blueMonkey23): Core & Backend
+# Nguyễn Hà Phương (@ourstorycomic): Frontend & Mobile
+* @blueMonkey23 @hieutnago @ourstorycomic

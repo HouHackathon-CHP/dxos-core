@@ -1,16 +1,5 @@
-<!-- Copyright 2026 HouHackathon-CHP
-
- Licensed under the Apache License, Version 2.0 (the "License");
- you may not use this file except in compliance with the License.
- You may obtain a copy of the License at
-
-     http://www.apache.org/licenses/LICENSE-2.0
-
- Unless required by applicable law or agreed to in writing, software
- distributed under the License is distributed on an "AS IS" BASIS,
- WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- See the License for the specific language governing permissions and
- limitations under the License. -->
+<!-- SPDX-FileCopyrightText: 2026 HouHackathon-CHP
+     SPDX-License-Identifier: Apache-2.0 -->
 <div align="center">
 
 <img src="docs/assets/brand/logo-3d.png" alt="OpenCity" width="140">
@@ -54,7 +43,7 @@
 
 ---
 
-## Kiến trúc & 5 Module Lõi <a id="kien-truc"></a>
+## Kiến trúc & 4 Module Lõi <a id="kien-truc"></a>
 
 ```text
 dxos-core/
@@ -62,7 +51,6 @@ dxos-core/
 ├── gateway/           # FastAPI API Edge (verify RS256 JWKS, CORS, routing, X-DXOS-* headers)
 ├── data/              # Structured JSON records (PostgreSQL) & S3 objects (SeaweedFS)
 ├── workflow/          # JSON State-Graph workflow engine & transition history (PostgreSQL)
-├── insight/           # Internal text classification & similarity ranking (Naive Bayes + TF-IDF)
 ├── postgres-init/     # Khởi tạo 3 database độc lập: dxos_identity, dxos_data, dxos_workflow
 ├── scripts/smoke.py   # Kiểm thử tự động Keycloak, Gateway, Data, Object Store & Workflow
 ├── docs/              # Kiểm toán giấy phép OSI (license-audit.md)
@@ -92,7 +80,23 @@ dxos-core/
 
 ## Hướng dẫn Cài đặt & Khởi chạy <a id="cai-dat"></a>
 
-Yêu cầu: **Docker** (Linux engine) và **Python 3.10+**.
+### Nhanh nhất: dựng toàn bộ hệ thống bằng 1 lệnh
+
+Chỉ cần **git** và **Docker Compose 2.20+**. Script tải `dxos-core`, `opencity-backend`, `opencity-ai`, `opencity-frontend` cạnh nhau rồi dựng lõi, API nghiệp vụ, AI và web.
+
+```sh
+# Linux / macOS
+curl -fsSL https://raw.githubusercontent.com/HouHackathon-CHP/dxos-core/main/scripts/bootstrap.sh | sh
+```
+
+```powershell
+# Windows PowerShell
+irm https://raw.githubusercontent.com/HouHackathon-CHP/dxos-core/main/scripts/bootstrap.ps1 | iex
+```
+
+Sau khi xong: web tại <http://localhost:3000>, tài liệu API tại <http://localhost:8000/api/opencity/docs>. Đặt `OPENCITY_REF=1.2.2` để dựng đúng một bản phát hành. Đã clone sẵn repo này thì dùng `make up`. Kiến trúc và lý do tách repo: [ARCHITECTURE.md](ARCHITECTURE.md).
+
+Các mục dưới đây dành cho ai muốn chạy riêng lõi hoặc tự ghép từng phần. Yêu cầu: **Docker** (Linux engine) và **Python 3.10+**.
 
 ### 1. Chạy độc lập `dxos-core`
 
@@ -164,6 +168,8 @@ python scripts\smoke_app.py
 ---
 
 ## Đóng góp & Giấy phép <a id="dong-gop"></a>
+
+Tài liệu dự án: [Kiến trúc](ARCHITECTURE.md) · [Lộ trình](ROADMAP.md) · [Quản trị](GOVERNANCE.md) · [Người duy trì](MAINTAINERS.md) · [Đóng góp](CONTRIBUTING.md) · [Bảo mật](SECURITY.md) · [Trích dẫn](CITATION.cff)
 
 1. Fork repository này và tạo nhánh mới từ `dev`: `git checkout -b feature/ten-tinh-nang`.
 2. Commit thay đổi theo chuẩn rõ ràng, chạy `python -m pytest -q` trước khi mở Pull Request.

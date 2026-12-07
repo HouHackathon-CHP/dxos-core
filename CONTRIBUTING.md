@@ -1,3 +1,8 @@
+<!-- SPDX-FileCopyrightText: 2026 HouHackathon-CHP
+     SPDX-License-Identifier: Apache-2.0 -->
+
+<!-- REUSE-IgnoreStart -->
+
 # Hướng dẫn Đóng góp Dự án (DX-OS Core)
 
 Xin chân thành cảm ơn sự quan tâm và đóng góp của bạn cho **DX-OS Core** (`HouHackathon-CHP`).
@@ -32,3 +37,5 @@ Chúng tôi luôn chào đón mọi hình thức đóng góp, bao gồm báo cá
 
 Khi cần hỗ trợ, bạn có thể tạo Issue mới trên repository hoặc liên hệ nhóm phát triển qua:
 - **Email**: hotro@opencity.id.vn
+
+<!-- REUSE-IgnoreEnd -->
