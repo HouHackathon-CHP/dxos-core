@@ -7,6 +7,13 @@ và dự án này tuân thủ [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## Chưa phát hành
 
+### CI/CD
+- **cd**: add staging and production SSH deploy to verify workflow - Nguyễn Hà Phương ([@ourstorycomic](https://github.com/ourstorycomic)) in [83c489d](https://github.com/HouHackathon-CHP/dxos-core/commit/83c489d2aedb11f4bd0d2f4f6b8db15728a8d1da)
+
+### Các thay đổi khác
+- Merge pull request #27 from HouHackathon-CHP/dev - Nguyễn Hà Phương ([@ourstorycomic](https://github.com/ourstorycomic)) in [e220e3c](https://github.com/HouHackathon-CHP/dxos-core/commit/e220e3cac307556565d72cdff802d64cb7c48fbf)
+## [1.3.0] - 2026-12-07
+
 ### Bảo trì
 - **compliance**: REUSE/SPDX headers, community templates, one-command stack and core tests - Nguyễn Hà Phương ([@ourstorycomic](https://github.com/ourstorycomic)) in [7575555](https://github.com/HouHackathon-CHP/dxos-core/commit/75755555c45d16c3cca8795a1d31fdd014f9e457)
 
@@ -18,6 +25,7 @@ và dự án này tuân thủ [Semantic Versioning](https://semver.org/spec/v2.0
 - Merge remote-tracking branch 'origin/main' into feature/core-plug-and-play - Trần Trọng Chiến ([@blueMonkey23](https://github.com/blueMonkey23)) in [0f8c6f1](https://github.com/HouHackathon-CHP/dxos-core/commit/0f8c6f13ac9e492617caecc6b53f03a060ed2bf4)
 
 ### Tài liệu
+- **changelog**: update CHANGELOG.md [skip ci] - github-actions[bot] in [b428841](https://github.com/HouHackathon-CHP/dxos-core/commit/b42884166ce65c35a8cfbc09e5fb5c51b5fec8a2)
 - **changelog**: update CHANGELOG.md [skip ci] - github-actions[bot] in [625118e](https://github.com/HouHackathon-CHP/dxos-core/commit/625118e0b8a573d0b4bb32e9f1e1207cb28c8996)
 - align architecture and runtime integration guides - Trần Trọng Chiến ([@blueMonkey23](https://github.com/blueMonkey23)) in [477ae1e](https://github.com/HouHackathon-CHP/dxos-core/commit/477ae1e71d575d1ea19eeaae455d7fe087ca0b66)
 - **changelog**: update CHANGELOG.md [skip ci] - github-actions[bot] in [b142dd6](https://github.com/HouHackathon-CHP/dxos-core/commit/b142dd64d7991be5d9952500cb828d8f4a1c4ef8)
