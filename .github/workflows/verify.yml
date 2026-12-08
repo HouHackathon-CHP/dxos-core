@@ -6,6 +6,26 @@ name: Verify core
 on:
   push:
   pull_request:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Target deployment environment"
+        required: true
+        type: choice
+        default: "staging"
+        options:
+          - staging
+          - production
+      target_ref:
+        description: "Branch or tag to deploy on server"
+        required: false
+        default: "main"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -89,3 +109,85 @@ jobs:
           docker compose config --services
       - name: Check bootstrap script syntax
         run: sh -n dxos-core/scripts/bootstrap.sh
+
+  deploy:
+    name: ${{ (github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.environment == 'production')) && 'Deploy to Production' || 'Deploy to Staging' }}
+    runs-on: ubuntu-latest
+    needs: [unit, packages-integration, integration, full-stack-config]
+    if: >-
+      github.repository_owner == 'HouHackathon-CHP' && (
+        (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+        (github.event_name == 'release' && github.event.action == 'published') ||
+        github.event_name == 'workflow_dispatch'
+      )
+    environment: ${{ (github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.environment == 'production')) && 'production' || 'staging' }}
+    concurrency:
+      group: deploy-core-${{ (github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.environment == 'production')) && 'production' || 'staging' }}
+      cancel-in-progress: false
+    steps:
+      - name: Deploy dxos-core over SSH
+        env:
+          SERVER_SSH_KEY: ${{ secrets.SERVER_SSH_KEY || secrets.DXOS_CORE }}
+          SERVER_HOST: ${{ secrets.SERVER_HOST || vars.SERVER_HOST }}
+          SERVER_PORT: ${{ secrets.SERVER_PORT || vars.SERVER_PORT || '22' }}
+          SERVER_USER: ${{ secrets.SERVER_USER || vars.SERVER_USER || 'chp' }}
+          DEPLOY_ENV: ${{ (github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.environment == 'production')) && 'production' || 'staging' }}
+          TARGET_REF: ${{ github.event.release.tag_name || inputs.target_ref || github.ref_name || 'main' }}
+        run: |
+          if [ -z "$SERVER_SSH_KEY" ]; then
+            echo "::error::SERVER_SSH_KEY secret is empty or not granted access to this repository."
+            exit 1
+          fi
+          if [ -z "$SERVER_HOST" ]; then
+            echo "::error::SERVER_HOST secret or variable is not configured for ${DEPLOY_ENV}."
+            exit 1
+          fi
+          mkdir -p ~/.ssh
+          python3 - <<'PY'
+          import base64, os, pathlib, re, textwrap
+          raw = os.environ["SERVER_SSH_KEY"].replace("\x00", "").lstrip("\ufeff").replace("\r\n", "\n").replace("\r", "\n").strip()
+          if "BEGIN " not in raw and len(raw) > 100:
+              compact = "".join(raw.split())
+              try:
+                  dec_bytes = base64.b64decode(compact, validate=True)
+                  if dec_bytes.startswith(b"openssh-key-v1\x00"):
+                      raw = "-----BEGIN OPENSSH PRIVATE KEY-----\n" + "\n".join(textwrap.wrap(compact, 70)) + "\n-----END OPENSSH PRIVATE KEY-----"
+                  else:
+                      dec_text = dec_bytes.decode("utf-8", errors="ignore").replace("\r", "").strip()
+                      if "BEGIN " in dec_text:
+                          raw = dec_text
+              except Exception:
+                  pass
+          block = re.search(r"(-----BEGIN [A-Z0-9 ]+-----.*?-----END [A-Z0-9 ]+-----)", raw, flags=re.S)
+          if block:
+              raw = block.group(1)
+          m = re.fullmatch(r"(-----BEGIN [A-Z0-9 ]+-----)\s+(.+?)\s+(-----END [A-Z0-9 ]+-----)", raw, flags=re.S)
+          if m and "\n" not in m.group(2):
+              parts = m.group(2).split()
+              body = "\n".join(parts) if len(parts) > 1 else "\n".join(textwrap.wrap(parts[0], 70))
+              raw = f"{m.group(1)}\n{body}\n{m.group(3)}"
+          raw = "\n".join(line.strip() for line in raw.splitlines() if line.strip()) + "\n"
+          p = pathlib.Path(os.path.expanduser("~/.ssh/deploy_key"))
+          p.write_text(raw, encoding="utf-8")
+          p.chmod(0o600)
+          PY
+          if ! err=$(ssh-keygen -y -P "" -f ~/.ssh/deploy_key 2>&1 >/dev/null); then
+            lines=$(wc -l < ~/.ssh/deploy_key)
+            bytes=$(wc -c < ~/.ssh/deploy_key)
+            max_line=$(awk '{if (length>m) m=length} END{print m+0}' ~/.ssh/deploy_key)
+            has_begin=$(grep -c '^-----BEGIN ' ~/.ssh/deploy_key || true)
+            has_end=$(grep -c '^-----END ' ~/.ssh/deploy_key || true)
+            is_pub=$(grep -cE '^(ssh-|ecdsa-)' ~/.ssh/deploy_key || true)
+            err_clean=$(printf '%s' "$err" | tr '\r\n' '  ' | xargs)
+            echo "::error::Invalid OpenSSH private key: lines=${lines}, bytes=${bytes}, max_line=${max_line}, begin=${has_begin}, end=${has_end}, pub=${is_pub}, err=${err_clean}"
+            exit 1
+          fi
+          ssh -i ~/.ssh/deploy_key -p "$SERVER_PORT" \
+            -o ConnectTimeout=15 \
+            -o StrictHostKeyChecking=accept-new \
+            -o BatchMode=yes \
+            "${SERVER_USER}@${SERVER_HOST}" \
+            "~/opencity/redeploy.sh core ${TARGET_REF} ${DEPLOY_ENV}" 2>&1 || {
+              echo "::error::SSH deploy (${DEPLOY_ENV}) to ${SERVER_USER}@${SERVER_HOST}:${SERVER_PORT} failed (see SSH output above)."
+              exit 1
+            }
