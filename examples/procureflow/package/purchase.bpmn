@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026 HouHackathon-CHP
+     SPDX-License-Identifier: Apache-2.0 -->
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" targetNamespace="urn:dxos:procurement">
+  <process id="purchase" name="Mua sắm nội bộ" isExecutable="true">
+    <startEvent id="start"/>
+    <userTask id="finance" name="Kiểm tra ngân sách"/>
+    <exclusiveGateway id="budget-decision" default="budget-no"/>
+    <userTask id="approval" name="Phê duyệt mua sắm"/>
+    <exclusiveGateway id="approval-decision" default="approval-no"/>
+    <userTask id="buy" name="Thực hiện mua hàng"/>
+    <boundaryEvent id="sla" attachedToRef="buy" cancelActivity="true"><timerEventDefinition><timeDuration>PT48H</timeDuration></timerEventDefinition></boundaryEvent>
+    <userTask id="acceptance" name="Nghiệm thu và đóng đề nghị"/>
+    <userTask id="overdue" name="Xử lý mua hàng quá hạn"/>
+    <endEvent id="done"/>
+    <endEvent id="rejected"/>
+    <sequenceFlow id="start-flow" sourceRef="start" targetRef="finance"/>
+    <sequenceFlow id="finance-flow" sourceRef="finance" targetRef="budget-decision"/>
+    <sequenceFlow id="budget-yes" sourceRef="budget-decision" targetRef="approval"><conditionExpression>${decision == 'budget_approve'}</conditionExpression></sequenceFlow>
+    <sequenceFlow id="budget-no" sourceRef="budget-decision" targetRef="rejected"/>
+    <sequenceFlow id="approval-flow" sourceRef="approval" targetRef="approval-decision"/>
+    <sequenceFlow id="approval-yes" sourceRef="approval-decision" targetRef="buy"><conditionExpression>${decision == 'approve'}</conditionExpression></sequenceFlow>
+    <sequenceFlow id="approval-no" sourceRef="approval-decision" targetRef="rejected"/>
+    <sequenceFlow id="purchased-flow" sourceRef="buy" targetRef="acceptance"/>
+    <sequenceFlow id="accepted-flow" sourceRef="acceptance" targetRef="done"/>
+    <sequenceFlow id="overdue-flow" sourceRef="sla" targetRef="overdue"/>
+    <sequenceFlow id="closed-overdue" sourceRef="overdue" targetRef="done"/>
+  </process>
+</definitions>

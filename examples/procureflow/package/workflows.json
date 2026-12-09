@@ -1,0 +1,9 @@
+{
+  "purchase": {"engine": "flowable", "xml_file": "purchase.bpmn", "tasks": {
+    "finance": {"state": "budget_review", "roles": ["purchase_finance"], "actions": {"budget_approve": "budget_approved", "budget_reject": "rejected"}, "different_from_starter": true},
+    "approval": {"state": "approval", "roles": ["purchase_approver"], "actions": {"approve": "approved", "reject": "rejected"}, "different_from_starter": true},
+    "buy": {"state": "purchasing", "roles": ["purchase_buyer"], "actions": {"purchase": "purchased"}, "different_from_starter": true},
+    "acceptance": {"state": "acceptance", "roles": ["purchase_approver"], "actions": {"accept": "completed"}, "different_from_starter": true},
+    "overdue": {"state": "overdue", "roles": ["purchase_approver"], "actions": {"close_overdue": "completed", "cancel": "cancelled"}, "different_from_starter": true}
+  }}
+}

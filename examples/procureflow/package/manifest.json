@@ -1,0 +1,10 @@
+{
+  "format": "dxos.bizapp.v1", "id": "procurement", "version": "1.0.0",
+  "name": "ProcureFlow · Đề nghị mua sắm nội bộ",
+  "models": {"request": {
+    "name": "Đề nghị mua sắm", "workflow": "purchase",
+    "create_roles": ["purchase_requester"],
+    "read_roles": ["purchase_finance", "purchase_approver", "purchase_buyer"],
+    "edit_roles": ["purchase_buyer"]
+  }}
+}

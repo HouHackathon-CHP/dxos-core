@@ -90,10 +90,10 @@ AI để tự chuyển trạng thái hay cấp quyền. Scope app là `intellige
 Manifest kết nối còn có `package_ids` dành riêng theo tenant; scope `packages.read`,
 `cases.read`, `cases.create` chỉ cho backend đọc/tạo hồ sơ thuộc các gói được cấp.
 Credential ứng dụng không được cài gói, sửa hay hoàn thành task thay cán bộ.
-Repo [dxos-procurement](https://github.com/HouHackathon-CHP/dxos-procurement) minh họa
+Ví dụ [ProcureFlow](examples/procureflow/README.md) trong `examples/` minh họa
 mua sắm nội bộ bằng gói khai báo và giao diện riêng. Gói cài/chạy/vô hiệu hóa trên
 Core đang chạy, không cần OpenCity hay sửa mã Core. CI của gói kiểm tra vòng đời,
-vai trò, revision, SLA và audit trên một commit Core được ghim, đồng thời so trạng
+vai trò, revision, SLA và audit trên chính checkout Core hiện tại, đồng thời so trạng
 thái Git và thời điểm khởi chạy container trước/sau để xác nhận không sửa/restart.
 
 Data và Workflow ghi sự kiện với SHA-256 theo chuỗi riêng cho từng tenant/dịch vụ,

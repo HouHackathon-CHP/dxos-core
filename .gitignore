@@ -8,3 +8,11 @@ __pycache__/
 .pytest_cache/
 *.pyc
 
+# Generated files for the optional ProcureFlow example (also excluded by REUSE).
+examples/procureflow/node_modules/
+examples/procureflow/dist/
+examples/procureflow/web/public/procurement.bundle.json
+examples/procureflow/.demo-accounts.env*
+examples/procureflow/test-results/
+examples/procureflow/playwright-report/
+

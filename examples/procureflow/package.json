@@ -1,0 +1,10 @@
+{
+  "name": "dxos-procureflow-example", "version": "1.0.0", "private": true, "type": "module", "license": "Apache-2.0",
+  "scripts": {
+    "predev": "python scripts/build_bundle.py", "dev": "vite --host localhost --port 3000 --strictPort",
+    "prebuild": "python scripts/build_bundle.py", "build": "vite build", "preview": "vite preview --host localhost --port 3000 --strictPort",
+    "check:licenses": "node scripts/check-licenses.mjs", "test:ui": "playwright test"
+  },
+  "dependencies": {"oidc-client-ts": "3.5.0"},
+  "devDependencies": {"vite": "6.4.5", "@playwright/test": "1.65.2"}
+}
