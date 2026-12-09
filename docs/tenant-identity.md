@@ -76,6 +76,8 @@ thừa; phiên bản đầu giữ các tài khoản đó ở chế độ quản 
 mới được tạo ở trạng thái khóa, bỏ membership mặc định trước khi gán role và mở
 khóa. Nếu khởi tạo chưa xong, tài khoản vẫn khóa để quản trị nền tảng đối soát.
 Không xóa/chuyển tenant hoặc sửa nhóm của người dùng qua facade.
+Tên đăng nhập được chuẩn hóa chữ thường theo Keycloak; tiền tố `service-account-`
+được giữ riêng cho tài khoản kỹ thuật, không thể đăng ký qua facade.
 
 ## API
 

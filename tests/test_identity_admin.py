@@ -239,6 +239,20 @@ def test_create_removes_default_groups_and_sets_server_owned_tenant(identity_sta
     assert "credentials" not in user
 
 
+@pytest.mark.parametrize("username", ["service-account-pretend", "SERVICE-ACCOUNT-pretend"])
+def test_create_cannot_reserve_a_service_account_name(identity_stack, username):
+    client, directory, _ = identity_stack
+    assert client.post("/identity/users", headers=HEADERS, json={**CREATE, "username": username}).status_code == 422
+    assert not any(method != "GET" for method, *_ in directory.calls)
+
+
+def test_create_normalizes_case_before_confirming_provider_creation(identity_stack):
+    client, _, _ = identity_stack
+    response = client.post("/identity/users", headers=HEADERS, json={**CREATE, "username": "New.Person"})
+    assert response.status_code == 201
+    assert response.json()["username"] == "new.person"
+
+
 def test_incomplete_creation_remains_disabled(identity_stack):
     client, directory, _ = identity_stack
     directory.fail_role_write = True

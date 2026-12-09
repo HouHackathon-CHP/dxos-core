@@ -98,9 +98,10 @@ def main():
     email = f"identity-created-{run_id}@example.invalid"
     profile = {"email": email, "first_name": "Demo", "last_name": "Member",
                "attributes": {"unit_id": "transport"}}
-    user = call("POST", "/users", {**profile, "username": "identity-created-" + run_id, "roles": ["citizen"]}, expected=201)
+    user = call("POST", "/users", {**profile, "username": "Identity-Created-" + run_id, "roles": ["citizen"]}, expected=201)
     user_id = user["id"]
     assert user["can_manage"] and user["roles"] == ["citizen"]
+    assert user["username"] == "identity-created-" + run_id
     assert admin("GET", f"/users/{user_id}")["attributes"]["tenant_id"] == ["demo"]
     assert not admin("GET", f"/users/{user_id}/groups")
     for uid in [*ids.values(), user_id]:

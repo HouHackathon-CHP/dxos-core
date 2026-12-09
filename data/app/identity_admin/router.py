@@ -7,7 +7,7 @@ import re
 from uuid import uuid4
 
 from fastapi import Depends, HTTPException, Query
-from pydantic import Field
+from pydantic import Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -26,6 +26,15 @@ class Profile(Strict):
 class CreateUser(Profile):
     username: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.@-]{2,63}$")
     roles: list[str] = Field(default_factory=list, max_length=100)
+
+    @field_validator("username")
+    @classmethod
+    def safe_username(cls, value):
+        # Keycloak's local user store normalizes usernames to lowercase.
+        value = value.lower()
+        if value.startswith("service-account-"):
+            raise ValueError("Service account names are reserved")
+        return value
 
 
 class Enabled(Strict):
