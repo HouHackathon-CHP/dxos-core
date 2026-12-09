@@ -2,8 +2,22 @@
   "realm": "dxos",
   "enabled": true,
   "registrationAllowed": true,
-  "groups": [{"name": "citizens-demo", "attributes": {"tenant_id": ["demo"]}, "realmRoles": ["citizen"]}],
-  "defaultGroups": ["/citizens-demo"],
+  "groups": [
+    {
+      "name": "citizens-demo",
+      "attributes": {
+        "tenant_id": [
+          "demo"
+        ]
+      },
+      "realmRoles": [
+        "citizen"
+      ]
+    }
+  ],
+  "defaultGroups": [
+    "/citizens-demo"
+  ],
   "displayName": "DX-OS Local",
   "roles": {
     "realm": [
@@ -27,6 +41,10 @@
       },
       {
         "name": "surveys_operator"
+      },
+      {
+        "name": "tenant_admin",
+        "description": "Manage users within own tenant through Core API"
       }
     ]
   },

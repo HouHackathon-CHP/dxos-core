@@ -65,9 +65,15 @@ services:
       AUDIT_KEY_PATH: /service/state/audit-signing.pem
       ARCHIVE_PATH: /service/archive
       ARCHIVE_INTERVAL_SECONDS: "300"
+      IDENTITY_ADMIN_BASE_URL: http://identity:8080
+      IDENTITY_ADMIN_REALM: dxos
+      IDENTITY_ADMIN_CLIENT_ID: dxos-identity-admin
+      IDENTITY_ADMIN_CLIENT_SECRET: ${IDENTITY_ADMIN_CLIENT_SECRET:-}
+      IDENTITY_ADMIN_POLICY_FILE: /service/identity/tenant-admin-policies.json
     volumes:
       - audit-state:/service/state
       - archive-data:/service/archive
+      - ./identity/tenant-admin-policies.json:/service/identity/tenant-admin-policies.json:ro
     depends_on:
       postgres:
         condition: service_healthy
