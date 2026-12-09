@@ -95,6 +95,11 @@ def parse_spec(raw):
                 raise ValueError("Invalid task/action/outcome identifier")
         if any(not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", role) for role in policy.roles):
             raise ValueError("Invalid task role")
+    actions = {action for policy in spec.tasks.values() for action in policy.actions}
+    for condition in process.iter(f"{{{BPMN}}}conditionExpression"):
+        match = re.fullmatch(r"\$\{decision == '([a-z][a-z0-9_-]{0,63})'\}", (condition.text or "").strip())
+        if not match or match[1] not in actions:
+            raise ValueError("A decision condition must reference a declared task action, not its outcome state")
     for flow in process.findall(f"{{{BPMN}}}sequenceFlow"):
         if flow.get("sourceRef") not in nodes or flow.get("targetRef") not in nodes:
             raise ValueError("Sequence flow references an unknown node")

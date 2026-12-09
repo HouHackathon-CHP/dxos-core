@@ -118,3 +118,11 @@ def test_bpmn_policies_reject_self_approval_before_engine_write(api):
                        json={"payload": {"reason": "My leave", "days": 1}}, headers=creator).json()["id"]
     # Stub deliberately has no complete method: authorization must reject first.
     assert client.post(f"/apps/cases/{case}/actions/approve", headers=creator).status_code == 403
+
+
+def test_decision_conditions_use_actions_rather_than_outcome_states():
+    raw = leave_bundle()["workflows"]["leave"]
+    bpmn.parse_spec(raw)
+    raw["xml"] = raw["xml"].replace("decision == 'approve'", "decision == 'approved'")
+    with pytest.raises(ValueError, match="declared task action"):
+        bpmn.parse_spec(raw)
