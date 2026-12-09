@@ -17,7 +17,9 @@ tests/         Kiểm tra hợp đồng Core và UI
 Không có backend nghiệp vụ hay DB riêng. Dữ liệu đề nghị thuộc tenant được lưu ở
 Workflow của Core. Portal dùng OAuth Authorization Code + PKCE qua client nền tảng
 `dxos-web`; CLI kiểm thử dùng `dxos-cli`. Đây là các client dùng chung của Core,
-không phải API hay SSO của OpenCity. Thư viện OIDC xử lý phiên đăng nhập; token lưu
+không phụ thuộc backend nghiệp vụ OpenCity. Khi cùng trỏ tới realm Core mà OpenCity
+sử dụng, hai giao diện dùng chung tài khoản và phiên SSO. Thư viện OIDC tự gia hạn
+access token, khôi phục phiên khi trở lại tab; token lưu
 trong sessionStorage của portal và không chứa trong gói nghiệp vụ.
 
 ## Chạy độc lập ở máy
@@ -158,13 +160,27 @@ URL Gateway và issuer không có dấu gạch chéo cuối. Runner GitHub cần
 được tới cổng SSH. Nếu cổng chỉ mở trong mạng trường, dùng runner đã được
 cấu hình trong mạng đó cho job triển khai.
 
+Portal `/procurement-staging/` trên `opencity.id.vn` dùng **Core gốc**:
+Gateway `https://opencity.id.vn`, issuer `https://opencity.id.vn/kc/realms/dxos`.
+Workflow staging cố định hai địa chỉ này để không quay lại Keycloak/Gateway
+staging riêng từ các variable cũ. Dữ liệu và quyền là của Core gốc, không phải
+tenant thử nghiệm riêng. Production vẫn đọc hai variable tương ứng ở trên.
+Đăng nhập OpenCity trước rồi mở portal sẽ khôi phục SSO; portal tự làm mới token.
+Callback `/procurement-staging/auth/callback` phải được client `dxos-web` cho phép.
+Thông tin commit và thời gian build nằm ở `licenses/build-info.json`.
+
+API chỉ trả các gói mà vai trò hiện tại được phép truy cập. Vì vậy danh sách
+rỗng có thể do thiếu quyền, không chứng minh gói chưa được cài. Portal phân biệt
+trường hợp này với gói bị vô hiệu hóa và lỗi đọc trạng thái. Người lập đề nghị
+cần `purchase_requester`; các bước còn lại dùng vai trò riêng, không tự cấp admin.
+
 Push hoặc pull request chạy CI. Push vào `main` tự triển khai staging sau khi
 CI đạt. Chạy tay bằng **Actions → Verify ProcureFlow example → Run workflow**;
 chọn môi trường `staging` hoặc `production`. Production yêu cầu chọn tag.
 Release Core không tự triển khai portal production.
 
 Sau lần triển khai đầu, mở portal để thử đăng nhập và quay về callback, cài
-gói qua tài khoản có quyền, rồi thử tạo đề nghị trong tenant staging. Khi cần
+gói qua tài khoản có quyền, rồi thử tạo đề nghị trong đúng tenant. Khi cần
 quay lại bản trước, giữ các thư mục `releases` và đổi symlink `current` về
 thư mục release đã xác minh trong lúc không có job triển khai.
 

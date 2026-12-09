@@ -6,13 +6,14 @@ const bundle = JSON.parse(fs.readFileSync(new URL('../../web/public/procurement.
 const installation = { id: 'procurement', name: bundle.manifest.name, enabled: true, version: '1.0.0', models: bundle.manifest.models };
 const cors = { 'Access-Control-Allow-Origin': 'http://localhost:3000', 'Access-Control-Allow-Headers': 'Authorization,Content-Type,Idempotency-Key', 'Access-Control-Allow-Methods': 'GET,POST,PATCH,OPTIONS' };
 
-async function loginFixture(page, roles) {
+async function loginFixture(page, roles, session = {}) {
   const jwt = `${Buffer.from('{}').toString('base64url')}.${Buffer.from(JSON.stringify({ sub: 'test-user', tenant_id: 'procure-demo', realm_access: { roles } })).toString('base64url')}.fixture`;
-  await page.addInitScript(({ access_token, profile }) => {
+  await page.addInitScript(({ access_token, profile, session }) => {
     sessionStorage.setItem('oidc.user:http://localhost:8081/realms/dxos:dxos-web', JSON.stringify({
       access_token, profile, token_type: 'Bearer', expires_at: Math.floor(Date.now() / 1000) + 3600,
+      ...session,
     }));
-  }, { access_token: jwt, profile: { sub: 'test-user', preferred_username: 'Demo user' } });
+  }, { access_token: jwt, profile: { sub: 'test-user', preferred_username: 'Demo user' }, session });
 }
 
 test('anonymous sees a standalone procurement portal', async ({ page }) => {
@@ -80,4 +81,45 @@ test('installed form metadata can add a field without changing the portal', asyn
   });
   await page.goto('/');
   await expect(page.getByLabel('Mã trung tâm chi phí *')).toBeVisible();
+});
+
+test('a package hidden by roles is not reported as disabled', async ({ page }) => {
+  await loginFixture(page, ['citizen']);
+  await page.route('http://localhost:8000/api/**', route => route.fulfill({ headers: cors, json: [] }));
+  await page.goto('/');
+  await expect(page.getByText('Chưa được cấp quyền hoặc chưa cài', { exact: true })).toBeVisible();
+  await expect(page.getByText(/Nhờ quản trị viên kiểm tra quyền/)).toBeVisible();
+});
+
+test('package API failure is distinguished from an uninstalled package', async ({ page }) => {
+  await loginFixture(page, ['purchase_requester']);
+  await page.route('http://localhost:8000/api/**', route => route.fulfill({ status: 503, headers: cors, json: { detail: 'Core tạm thời không khả dụng' } }));
+  await page.goto('/');
+  await expect(page.getByRole('alert')).toContainText('Core tạm thời không khả dụng');
+  await expect(page.getByText('Không đọc được trạng thái', { exact: true })).toBeVisible();
+  await expect(page.getByText('Chưa kích hoạt', { exact: true })).toHaveCount(0);
+});
+
+test('expired session refreshes once before loading data and uses the new token', async ({ page }) => {
+  await loginFixture(page, ['purchase_requester'], { expires_at: Math.floor(Date.now() / 1000) - 10, refresh_token: 'fixture-refresh' });
+  let exchanges = 0;
+  const renewed = `e30.${Buffer.from(JSON.stringify({ sub: 'test-user', tenant_id: 'procure-demo', realm_access: { roles: ['purchase_requester'] } })).toString('base64url')}.renewed`;
+  await page.route('http://localhost:8081/**', route => {
+    if (route.request().url().includes('.well-known')) return route.fulfill({ headers: cors, json: {
+      issuer: 'http://localhost:8081/realms/dxos', token_endpoint: 'http://localhost:8081/realms/dxos/token',
+    } });
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    exchanges++;
+    expect(route.request().postData()).toContain('grant_type=refresh_token');
+    return route.fulfill({ headers: cors, json: { access_token: renewed, refresh_token: 'rotated-refresh', expires_in: 300, token_type: 'Bearer' } });
+  });
+  await page.route('http://localhost:8000/api/**', route => {
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    expect(route.request().headers().authorization).toBe(`Bearer ${renewed}`);
+    const path = new URL(route.request().url()).pathname;
+    return route.fulfill({ headers: cors, json: path.endsWith('/form') ? bundle.forms.request : path.endsWith('/packages') ? [installation] : [] });
+  });
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Đề nghị mới' })).toBeVisible();
+  expect(exchanges).toBe(1);
 });
