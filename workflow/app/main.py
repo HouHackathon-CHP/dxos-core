@@ -160,6 +160,7 @@ def caller(
     x_dxos_roles: str = Header(default=""),
     x_dxos_application: str = Header(default=""),
     x_dxos_workflow_keys: str = Header(default=""),
+    x_dxos_package_ids: str = Header(default=""),
 ) -> tuple[str, str, set[str]]:
     if not INTERNAL_SECRET or not x_internal_secret or not hmac.compare_digest(
         x_internal_secret, INTERNAL_SECRET
@@ -168,7 +169,7 @@ def caller(
     if not x_dxos_user or not x_dxos_tenant:
         raise HTTPException(status_code=403, detail="Identity context required")
     return Identity(x_dxos_user, x_dxos_tenant, set(x_dxos_roles.split(",")),
-                    x_dxos_application, x_dxos_workflow_keys.split(","))
+                    x_dxos_application, x_dxos_workflow_keys.split(","), x_dxos_package_ids.split(","))
 
 
 def instance_dict(instance: Instance) -> dict:

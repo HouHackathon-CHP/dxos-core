@@ -276,7 +276,7 @@ def register_business_api(app, engine, caller, definition_model, transition_chec
         if lock:
             query = query.with_for_update()
         row = db.scalar(query)
-        if row is None:
+        if row is None or not identity.allows_package(row.package):
             raise HTTPException(404, detail="Case not found")
         bundle = revision(db, tenant, row.package, row.version)
         spec = bundle.manifest.models[row.model]
@@ -328,6 +328,8 @@ def register_business_api(app, engine, caller, definition_model, transition_chec
         user, tenant, roles = identity
         result = []
         for row in db.scalars(select(Installation).where(Installation.tenant == tenant)):
+            if not identity.allows_package(row.package):
+                continue
             bundle = revision(db, tenant, row.package, row.version)
             models = {key: spec for key, spec in bundle.manifest.models.items()
                       if "admin" in roles or not roles.isdisjoint(spec.create_roles + spec.read_roles + spec.edit_roles)}
@@ -349,6 +351,8 @@ def register_business_api(app, engine, caller, definition_model, transition_chec
         return {"id": package, "enabled": False}
 
     def active_model(db, package, model, identity):
+        if not identity.allows_package(package):
+            raise HTTPException(404, detail="Package not found")
         row = db.get(Installation, (identity[1], package))
         if row is None:
             raise HTTPException(404, detail="Package not found")
@@ -414,6 +418,8 @@ def register_business_api(app, engine, caller, definition_model, transition_chec
                    limit: int = Query(50, ge=1, le=200), identity=Depends(remember), db=Depends(session)):
         user, tenant, roles = identity
         query = select(Case).where(Case.tenant == tenant).order_by(Case.created_at.desc(), Case.id.desc())
+        if identity.application:
+            query = query.where(Case.package.in_(identity.packages))
         if package is not None:
             query = query.where(Case.package == package)
         # Apply visibility before pagination; each revision defines its own policy.

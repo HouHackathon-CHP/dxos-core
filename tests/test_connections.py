@@ -13,6 +13,7 @@ from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 from helpers import ROOT, load_module
+from test_packages import bundle
 
 
 @pytest.fixture()
@@ -65,6 +66,36 @@ MANIFEST = {
     "delegation_roles": ["citizen", "operator"], "public_get": ["bulletins", "bulletins/{id}"],
 }
 BASE = "/api/connections/applications"
+
+
+def test_application_case_scopes_are_bound_to_package_and_cannot_execute_actions(stack):
+    client, _ = stack
+    manifest = {**MANIFEST, "package_ids": ["equipment-repair"],
+                "scopes": [*MANIFEST["scopes"], "packages.read", "cases.read", "cases.create", "intelligence.classify"]}
+    install(client, manifest)
+    for name in ("equipment-repair", "leave-request"):
+        assert client.post("/api/apps/packages", headers=ADMIN, json=bundle(name)).status_code == 201
+    citizen = {"Authorization": "Bearer citizen-a"}
+    forbidden = client.post("/api/apps/packages/leave-request/models/request/cases", headers=citizen,
+        json={"payload": {"reason": "Holiday", "days": 1}}).json()["id"]
+    token = credential(client, manifest["scopes"])
+    auth = app_headers(token, user="citizen-a")
+    path = "/api/workflow/apps/packages/equipment-repair/models/request/cases"
+    data = {"payload": {"equipment": "Sensor", "description": "Calibration"}}
+    first = client.post(path, headers={**auth, "Idempotency-Key": "same-reading"}, json=data)
+    second = client.post(path, headers={**auth, "Idempotency-Key": "same-reading"}, json=data)
+    assert first.status_code == second.status_code == 201
+    assert first.json()["id"] == second.json()["id"]
+    assert {p["id"] for p in client.get("/api/workflow/apps/packages", headers=auth).json()} == {"equipment-repair"}
+    assert len(client.get("/api/workflow/apps/cases", headers=auth).json()) == 1
+    assert client.get("/api/workflow/apps/cases/" + forbidden, headers=auth).status_code == 404
+    assert client.post("/api/workflow/apps/packages/leave-request/models/request/cases", headers=auth,
+                       json={"payload": {"reason": "Holiday", "days": 1}}).status_code == 404
+    assert client.post("/api/workflow/apps/packages", headers=auth, json=bundle()).status_code == 403
+    assert client.post("/api/workflow/apps/cases/" + first.json()["id"] + "/actions/assign", headers=auth).status_code == 403
+    assert client.post("/api/intelligence/classify", headers=auth, json={}).status_code == 422
+    readonly = credential(client, ["cases.read"])
+    assert client.post("/api/intelligence/classify", headers=app_headers(readonly), json={}).status_code == 403
 
 
 def install(client, manifest=None, headers=None):

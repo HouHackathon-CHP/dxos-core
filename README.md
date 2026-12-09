@@ -80,6 +80,19 @@ dxos-core/
 
 ## Nhật ký kiểm chứng và kho dữ liệu lịch sử
 
+Năng lực AI dùng chung `POST /api/intelligence/classify` nhận văn bản, danh sách
+nhãn và ví dụ tham chiếu từ bất kỳ gói nghiệp vụ nào. Provider nằm ngoài Core,
+cấu hình bằng `INTELLIGENCE_URL` và `INTELLIGENCE_SECRET` của Data. OpenCity Compose
+nối provider E5 ở repo AI; Core đứng riêng trả 503 nếu chưa cấu hình. Input/output,
+phiên bản và request ID được ghi audit. Kết quả chỉ tư vấn; Core không dùng gợi ý
+AI để tự chuyển trạng thái hay cấp quyền. Scope app là `intelligence.classify`.
+
+Manifest kết nối còn có `package_ids` dành riêng theo tenant; scope `packages.read`,
+`cases.read`, `cases.create` chỉ cho backend đọc/tạo hồ sơ thuộc các gói được cấp.
+Credential ứng dụng không được cài gói, sửa hay hoàn thành task thay cán bộ.
+Gói OpenCity môi trường nằm trong repo backend, minh họa số đo → AI → người duyệt
+→ BPMN → kho lịch sử mà không thêm nghiệp vụ môi trường vào Core.
+
 Data và Workflow ghi sự kiện với SHA-256 theo chuỗi riêng cho từng tenant/dịch vụ,
 trong cùng transaction với thay đổi nghiệp vụ. Sự kiện chứa tác nhân, hành động,
 định danh bản ghi/hồ sơ và payload hoặc thông tin chuyển trạng thái.

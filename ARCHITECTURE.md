@@ -77,7 +77,7 @@ Mỗi repo phát hành bằng tag SemVer chung (ví dụ `1.2.2`). Máy chủ de
 
 ## Phạm vi plug-and-play
 
-Theo khung DX-OS, Tầng 2 là năng lực H-P-D-I dùng chung, Tầng 3 là ứng dụng chuyên ngành. Repo không tương ứng một-một với tầng: `/apps` là giao diện chung, còn các trang đô thị là trải nghiệm chuyên ngành. AI hiện phục vụ OpenCity, chưa phải trợ lý dùng chung cho mọi lĩnh vực.
+Theo khung DX-OS, Tầng 2 là năng lực H-P-D-I dùng chung, Tầng 3 là ứng dụng chuyên ngành. Repo không tương ứng một-một với tầng: `/apps` là giao diện chung, còn các trang đô thị là trải nghiệm chuyên ngành. Core cung cấp năng lực phân loại tư vấn `/api/intelligence/classify`, nhận nhãn/ví dụ tùy gói và gọi provider ngoài Core. Input/output và phiên bản được audit; không cho kết quả AI tự hoàn thành task. Nhận dạng giọng nói và các tiện ích AI đô thị khác vẫn nằm ở repo AI, chưa phải mọi năng lực AI đều tổng quát.
 
 Gói `dxos.bizapp.v1` cài model/form/role/BPMN theo tenant, giữ revision cho từng hồ sơ và dùng UI chung. Ứng dụng độc lập đăng ký manifest `dxos.connection.v1` qua `/api/connections/applications`: cài/nâng cấp, bật/tắt, cấp/thu hồi credential theo scope và lưu lịch sử. Gateway tra registry ở mỗi yêu cầu; vô hiệu hóa chặn cả người dùng vào app và backend gọi Core. `EXTRA_UPSTREAMS` còn dành cho triển khai cũ chưa đăng ký.
 

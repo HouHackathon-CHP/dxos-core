@@ -20,10 +20,11 @@ from dxos_runtime import audit
 IDENTIFIER = r"[a-z][a-z0-9-]{0,47}"
 RESOURCE = r"[A-Za-z0-9_-]{1,128}"
 PUBLIC_PATH = r"[a-z0-9.-]+(?:/(?:[a-z0-9.-]+|\{id\}))*"
-RESERVED = {"data", "workflow", "apps", "connections", "connector", "identity", "gateway", "audit", "analytics"}
+RESERVED = {"data", "workflow", "apps", "connections", "connector", "identity", "gateway", "audit", "analytics", "intelligence"}
 SCOPES = {
     "records.read", "records.write", "objects.read", "objects.write", "objects.scan",
     "workflow.read", "workflow.start", "workflow.act", "identity.delegate",
+    "packages.read", "cases.read", "cases.create", "intelligence.classify",
 }
 ROUTES = (
     ("data", "GET", r"records(?:/[^/]+(?:/history)?)?", "records.read"),
@@ -35,6 +36,10 @@ ROUTES = (
     ("workflow", "GET", r"definitions|instances(?:/[^/]+)?", "workflow.read"),
     ("workflow", "POST", r"instances", "workflow.start"),
     ("workflow", "POST", r"instances/[^/]+/actions/[a-z][a-z0-9_-]*", "workflow.act"),
+    ("workflow", "GET", r"apps/packages(?:/[^/]+/models/[^/]+/form)?", "packages.read"),
+    ("workflow", "GET", r"apps/cases(?:/[^/]+)?", "cases.read"),
+    ("workflow", "POST", r"apps/packages/[^/]+/models/[^/]+/cases", "cases.create"),
+    ("intelligence", "POST", r"classify", "intelligence.classify"),
 )
 
 
@@ -52,6 +57,7 @@ class ConnectionManifest(StrictModel):
     scopes: list[str] = Field(max_length=20)
     record_kinds: list[str] = Field(default_factory=list, max_length=50)
     workflow_keys: list[str] = Field(default_factory=list, max_length=50)
+    package_ids: list[str] = Field(default_factory=list, max_length=50)
     delegation_roles: list[str] = Field(default_factory=list, max_length=20)
     public_get: list[str] = Field(default_factory=list, max_length=100)
 
@@ -61,7 +67,7 @@ class ConnectionManifest(StrictModel):
             raise ValueError("Reserved application id")
         if set(self.scopes) - SCOPES or len(set(self.scopes)) != len(self.scopes):
             raise ValueError("Unknown or duplicate connection scope")
-        for values in (self.record_kinds, self.workflow_keys, self.delegation_roles):
+        for values in (self.record_kinds, self.workflow_keys, self.package_ids, self.delegation_roles):
             if len(set(values)) != len(values) or any(not re.fullmatch(RESOURCE, x) for x in values):
                 raise ValueError("Invalid or duplicate resource/role identifier")
         if "admin" in self.delegation_roles or "public" in self.delegation_roles:
@@ -75,6 +81,8 @@ class ConnectionManifest(StrictModel):
             raise ValueError("Data scopes require record_kinds")
         if any(x.startswith("workflow.") for x in self.scopes) and not self.workflow_keys:
             raise ValueError("Workflow scopes require workflow_keys")
+        if any(x.startswith(("packages.", "cases.")) for x in self.scopes) and not self.package_ids:
+            raise ValueError("Case scopes require package_ids")
         return self
 
 
@@ -84,7 +92,7 @@ class CredentialRequest(StrictModel):
 
 class AuthorizationRequest(StrictModel):
     token: str = Field(max_length=256)
-    service: str = Field(pattern="^(data|workflow)$")
+    service: str = Field(pattern="^(data|workflow|intelligence)$")
     method: str = Field(pattern="^(GET|POST|PATCH)$")
     path: str = Field(min_length=1, max_length=512)
     user: str | None = Field(default=None, min_length=1, max_length=128, pattern=r"^[A-Za-z0-9_:@.\-]+$")
@@ -193,7 +201,7 @@ def register_connection_api(app, engine, caller, internal_secret):
             version = lambda value: tuple(int(x) for x in value.split("."))
             if version(manifest.version) <= version(row.manifest["version"]):
                 raise HTTPException(409, detail="Upgrade requires a higher manifest version")
-        for kind, names in (("record", manifest.record_kinds), ("workflow", manifest.workflow_keys)):
+        for kind, names in (("record", manifest.record_kinds), ("workflow", manifest.workflow_keys), ("package", manifest.package_ids)):
             for name in names:
                 binding = db.get(Binding, (tenant, kind, name))
                 if binding and binding.application != manifest.id:
@@ -296,4 +304,5 @@ def register_connection_api(app, engine, caller, internal_secret):
         roles = sorted(set(body.roles) & set(row.manifest["delegation_roles"])) if body.user else ["citizen"]
         return {"application": item.application, "tenant": item.tenant,
                 "user": body.user or "application:" + item.application, "roles": roles,
-                "record_kinds": row.manifest["record_kinds"], "workflow_keys": row.manifest["workflow_keys"]}
+                "record_kinds": row.manifest["record_kinds"], "workflow_keys": row.manifest["workflow_keys"],
+                "package_ids": row.manifest.get("package_ids", [])}

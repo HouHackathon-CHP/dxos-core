@@ -169,3 +169,12 @@ def test_signatures_require_an_independently_trusted_key(tmp_path):
     forged = copy.deepcopy(envelope)
     forged["document"]["seq"] = 1
     assert not audit.verify_seal(forged, audit.public_key(first)["public_key"])
+
+
+def test_missing_latest_pointer_fails_closed_instead_of_resetting_history(archive_stack):
+    dc, _, data = archive_stack
+    record(dc)
+    export(dc)
+    (data.app.state.archive.store.directory("tenant-a") / "latest.json").unlink()
+    assert dc.get("/analytics/exports", headers=ADMIN).status_code == 409
+    assert dc.post("/analytics/exports", headers=ADMIN).status_code == 409

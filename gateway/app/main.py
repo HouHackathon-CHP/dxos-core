@@ -33,6 +33,7 @@ UPSTREAMS = {
     "connections": os.getenv("DATA_URL", "http://localhost:8001") + "/connections",
     "audit": os.getenv("DATA_URL", "http://localhost:8001") + "/audit",
     "analytics": os.getenv("DATA_URL", "http://localhost:8001") + "/analytics",
+    "intelligence": os.getenv("DATA_URL", "http://localhost:8001") + "/intelligence",
 }
 EXTRA_UPSTREAMS = json.loads(os.getenv("EXTRA_UPSTREAMS", "{}"))
 if not isinstance(EXTRA_UPSTREAMS, dict):
@@ -156,7 +157,7 @@ def _merge_upstream_openapi(schema: dict, service_url: str, path_prefix: str, de
     for raw_path, methods in upstream.get("paths", {}).items():
         if raw_path == "/health":
             continue
-        if raw_path.startswith(("/audit/", "/analytics/")) and path_prefix == "/api/data":
+        if raw_path.startswith(("/audit/", "/analytics/", "/intelligence/")) and path_prefix == "/api/data":
             full_path = f"/api{raw_path}"
             tag = "Audit & Cold Analytics"
         elif raw_path.startswith("/connections/"):
@@ -226,7 +227,7 @@ async def proxy(service: str, path: str, request: Request) -> Response:
     scoped = None
     upstream_url = UPSTREAMS.get(service)
     if authorization and authorization.startswith("Bearer dxapp."):
-        if not CONNECTION_REGISTRY_ENABLED or service not in {"data", "workflow"}:
+        if not CONNECTION_REGISTRY_ENABLED or service not in {"data", "workflow", "intelligence"}:
             raise HTTPException(403, detail="Application credentials cannot access this service")
         scoped = await registry_request(UPSTREAMS["data"], INTERNAL_SECRET, "POST", "authorize", body={
             "token": authorization[7:], "service": service, "path": path, "method": request.method,
@@ -237,7 +238,7 @@ async def proxy(service: str, path: str, request: Request) -> Response:
                   "realm_access": {"roles": scoped["roles"]}, "azp": "connected-app"}
     else:
         claims = claims_from_authorization(authorization) if authorization else None
-        if CONNECTION_REGISTRY_ENABLED and service not in {"data", "workflow", "apps", "connections", "audit", "analytics"}:
+        if CONNECTION_REGISTRY_ENABLED and service not in {"data", "workflow", "apps", "connections", "audit", "analytics", "intelligence"}:
             connected = await registry_request(UPSTREAMS["data"], INTERNAL_SECRET, "GET", "resolve/" + service,
                                                tenant=claims["tenant_id"] if claims else PUBLIC_TENANT,
                                                missing=True)
@@ -273,11 +274,12 @@ async def proxy(service: str, path: str, request: Request) -> Response:
     if scoped:
         headers.update({"X-DXOS-Application": scoped["application"],
                         "X-DXOS-Record-Kinds": ",".join(scoped["record_kinds"]),
-                        "X-DXOS-Workflow-Keys": ",".join(scoped["workflow_keys"])})
+                        "X-DXOS-Workflow-Keys": ",".join(scoped["workflow_keys"]),
+                        "X-DXOS-Package-Ids": ",".join(scoped.get("package_ids", []))})
+    if request.headers.get("idempotency-key"):
+        headers["Idempotency-Key"] = request.headers["idempotency-key"]
     if request.headers.get("content-type"):
         headers["Content-Type"] = request.headers["content-type"]
-    if service == "apps" and request.headers.get("idempotency-key"):
-        headers["Idempotency-Key"] = request.headers["idempotency-key"]
     url = f"{upstream_url.rstrip('/')}/{path}"
     try:
         async with httpx.AsyncClient(timeout=30) as client:

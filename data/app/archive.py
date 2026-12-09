@@ -45,6 +45,9 @@ class ArchiveStore:
 
     def latest(self, tenant):
         path = self.directory(tenant) / "latest.json"
+        exports = path.parent / "exports"
+        if not path.exists() and exports.exists() and any(p.is_dir() and not p.name.startswith(".") for p in exports.iterdir()):
+            raise ArchiveError("Archive checkpoint pointer is missing; restore it from backup")
         return self.read_signed(path) if path.exists() else None
 
     def paths(self, tenant, export_id):
@@ -72,6 +75,8 @@ class ArchiveStore:
         seen = set()
         previous = document.get("previous")
         while previous:
+            if len(seen) >= 1000:
+                raise ArchiveError("Archive ancestry exceeds 1000 snapshots")
             if previous["id"] in seen:
                 raise ArchiveError("Archive ancestry cycle")
             seen.add(previous["id"])
