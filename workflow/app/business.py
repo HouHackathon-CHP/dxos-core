@@ -16,6 +16,7 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 
 from .bpmn import Flowable, parse_spec
 from .engine_runtime import process_id
+from dxos_runtime import audit
 
 
 Identifier = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_-]{0,63}$")]
@@ -229,8 +230,13 @@ def register_business_api(app, engine, caller, definition_model, transition_chec
                 "state": row.state, "created_at": row.created_at}
 
     def event(db, row, user, action, details):
-        db.add(CaseEvent(id=str(uuid4()), case_id=row.id, tenant=row.tenant,
+        event_id = str(uuid4())
+        db.add(CaseEvent(id=event_id, case_id=row.id, tenant=row.tenant,
                          actor=user, action=action, details=details, created_at=datetime.now(timezone.utc)))
+        audit.append(db, tenant=row.tenant, stream="workflow", event_id=event_id,
+                     resource_type="business-case", resource_id=row.id, actor=user, action=action,
+                     details={**details, "package": row.package, "version": row.version,
+                              "model": row.model, "state": row.state})
 
     def accessible(row, spec, user, roles):
         return row.owner == user or "admin" in roles or not roles.isdisjoint(spec.read_roles)
@@ -243,6 +249,11 @@ def register_business_api(app, engine, caller, definition_model, transition_chec
         link = db.scalar(select(BpmnLink).where(BpmnLink.case_id == row.id).with_for_update())
         process_id(db, link, row.tenant, row.id, row.owner, app.state.flowable)
         snapshot = app.state.flowable.snapshot(link.process_id, spec)
+        if row.state != snapshot["state"]:
+            audit.append(db, tenant=row.tenant, stream="workflow", event_id=str(uuid4()),
+                         resource_type="business-case", resource_id=row.id, actor="workflow-engine",
+                         action="engine_state_observed", details={"package": row.package, "version": row.version,
+                         "from_state": row.state, "to_state": snapshot["state"], "process_id": link.process_id})
         row.state = snapshot["state"]
         return snapshot
 
@@ -265,7 +276,7 @@ def register_business_api(app, engine, caller, definition_model, transition_chec
         if lock:
             query = query.with_for_update()
         row = db.scalar(query)
-        if row is None:
+        if row is None or not identity.allows_package(row.package):
             raise HTTPException(404, detail="Case not found")
         bundle = revision(db, tenant, row.package, row.version)
         spec = bundle.manifest.models[row.model]
@@ -303,6 +314,8 @@ def register_business_api(app, engine, caller, definition_model, transition_chec
             row = Installation(tenant=tenant, package=package, version=version, enabled=True)
             db.add(row)
         row.version, row.enabled = version, True
+        audit.append(db, tenant=tenant, stream="workflow", event_id=str(uuid4()), resource_type="package",
+                     resource_id=package, actor=identity[0], action="install", details={"version": version})
         try:
             db.commit()
         except IntegrityError as exc:
@@ -315,6 +328,8 @@ def register_business_api(app, engine, caller, definition_model, transition_chec
         user, tenant, roles = identity
         result = []
         for row in db.scalars(select(Installation).where(Installation.tenant == tenant)):
+            if not identity.allows_package(row.package):
+                continue
             bundle = revision(db, tenant, row.package, row.version)
             models = {key: spec for key, spec in bundle.manifest.models.items()
                       if "admin" in roles or not roles.isdisjoint(spec.create_roles + spec.read_roles + spec.edit_roles)}
@@ -330,10 +345,14 @@ def register_business_api(app, engine, caller, definition_model, transition_chec
         if row is None:
             raise HTTPException(404, detail="Package not found")
         row.enabled = False
+        audit.append(db, tenant=identity[1], stream="workflow", event_id=str(uuid4()), resource_type="package",
+                     resource_id=package, actor=identity[0], action="disable", details={"version": row.version})
         db.commit()
         return {"id": package, "enabled": False}
 
     def active_model(db, package, model, identity):
+        if not identity.allows_package(package):
+            raise HTTPException(404, detail="Package not found")
         row = db.get(Installation, (identity[1], package))
         if row is None:
             raise HTTPException(404, detail="Package not found")
@@ -399,6 +418,8 @@ def register_business_api(app, engine, caller, definition_model, transition_chec
                    limit: int = Query(50, ge=1, le=200), identity=Depends(remember), db=Depends(session)):
         user, tenant, roles = identity
         query = select(Case).where(Case.tenant == tenant).order_by(Case.created_at.desc(), Case.id.desc())
+        if identity.application:
+            query = query.where(Case.package.in_(identity.packages))
         if package is not None:
             query = query.where(Case.package == package)
         # Apply visibility before pagination; each revision defines its own policy.

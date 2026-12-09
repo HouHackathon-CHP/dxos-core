@@ -80,15 +80,19 @@ jobs:
       - name: Start local core
         run: |
           cp .env.example .env
-          docker compose up --build -d
+          docker compose -f compose.yaml -f compose.connections-test.yaml up --build -d
       - name: Exercise core APIs
         run: python scripts/smoke.py
+      - name: Exercise connected application lifecycle
+        run: python scripts/smoke_connections.py
+      - name: Exercise signed archive and cold analytics
+        run: python scripts/smoke_archive.py
       - name: Show service status after failure
         if: failure()
         run: docker compose ps
       - name: Stop local core
         if: always()
-        run: docker compose down --volumes
+        run: docker compose -f compose.yaml -f compose.connections-test.yaml down --volumes
 
   full-stack-config:
     name: Full stack Compose config

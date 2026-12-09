@@ -61,7 +61,7 @@ dxos-core/
 | --- | --- | --- |
 | `identity/` | Keycloak `26.4.0` + PostgreSQL | Quản lý đăng nhập SSO (OIDC + PKCE S256 cho `dxos-web`, `dxos-mobile`, `dxos-cli`) và phân quyền vai trò theo `tenant_id`, `unit_id`. |
 | `gateway/` | FastAPI + PyJWT + httpx | Cửa ngõ duy nhất tại `:8000`. Xác thực chữ ký `RS256` qua Keycloak JWKS, kiểm soát CORS, mở Public GET allowlist (`PUBLIC_GET_ROUTES`), tiêm `X-DXOS-*` và `X-Internal-Secret`. |
-| `data/` | FastAPI + PostgreSQL 16 + SeaweedFS | Lưu trữ bản ghi JSON phân tách theo tenant kèm lịch sử thay đổi (`history`) và upload/download tệp đính kèm chuẩn S3 (`dxos-objects`). |
+| `data/` | FastAPI + PostgreSQL 16 + SeaweedFS + DuckDB | Bản ghi JSON theo tenant, lưu trữ S3, audit theo chuỗi băm, bản chụp Parquet có chữ ký và báo cáo đọc kho lịch sử. |
 | `workflow/` | FastAPI + PostgreSQL 16 | API workflow và gói nghiệp vụ: BPMN qua Flowable 7.2.0, tương thích instance JSON cũ, kiểm tra quyền và ghi lịch sử. |
 
 ---
@@ -78,7 +78,87 @@ dxos-core/
 
 ---
 
+## Nhật ký kiểm chứng và kho dữ liệu lịch sử
+
+Năng lực AI dùng chung `POST /api/intelligence/classify` nhận văn bản, danh sách
+nhãn và ví dụ tham chiếu từ bất kỳ gói nghiệp vụ nào. Provider nằm ngoài Core,
+cấu hình bằng `INTELLIGENCE_URL` và `INTELLIGENCE_SECRET` của Data. OpenCity Compose
+nối provider E5 ở repo AI; Core đứng riêng trả 503 nếu chưa cấu hình. Input/output,
+phiên bản và request ID được ghi audit. Kết quả chỉ tư vấn; Core không dùng gợi ý
+AI để tự chuyển trạng thái hay cấp quyền. Scope app là `intelligence.classify`.
+
+Manifest kết nối còn có `package_ids` dành riêng theo tenant; scope `packages.read`,
+`cases.read`, `cases.create` chỉ cho backend đọc/tạo hồ sơ thuộc các gói được cấp.
+Credential ứng dụng không được cài gói, sửa hay hoàn thành task thay cán bộ.
+Repo [dxos-procurement](https://github.com/HouHackathon-CHP/dxos-procurement) minh họa
+mua sắm nội bộ bằng gói khai báo và giao diện riêng. Gói cài/chạy/vô hiệu hóa trên
+Core đang chạy, không cần OpenCity hay sửa mã Core. CI của gói kiểm tra vòng đời,
+vai trò, revision, SLA và audit trên một commit Core được ghim, đồng thời so trạng
+thái Git và thời điểm khởi chạy container trước/sau để xác nhận không sửa/restart.
+
+Data và Workflow ghi sự kiện với SHA-256 theo chuỗi riêng cho từng tenant/dịch vụ,
+trong cùng transaction với thay đổi nghiệp vụ. Sự kiện chứa tác nhân, hành động,
+định danh bản ghi/hồ sơ và payload hoặc thông tin chuyển trạng thái.
+Việc quan sát trạng thái Flowable được ghi tại lúc Core đối soát, không phải chứng
+minh thời điểm timer bên engine thực sự chạy. Dữ liệu có trước nâng cấp không được
+gán bảo đảm kiểm chứng hồi tố.
+
+Data xuất bản chụp tích lũy Parquet (ZSTD), ký manifest bằng Ed25519 và giữ chuỗi
+manifest liên kết nhau. Worker mặc định chạy mỗi 300 giây; admin có thể xuất ngay.
+Báo cáo DuckDB chỉ đọc file Parquet, không truy vấn bảng nghiệp vụ. Giao diện ở
+`http://localhost:3000/admin/data`: chọn nhóm trên biểu đồ để xem từng sự kiện nguồn.
+
+| API Gateway (JWT admin theo tenant) | Chức năng |
+| --- | --- |
+| `GET /api/audit/key` | Khóa công khai để ghim độc lập |
+| `GET /api/audit/verify` | Kiểm tra lịch sử đang chạy và đối chiếu checkpoint gần nhất |
+| `GET/POST /api/analytics/exports` | Liệt kê/tạo bản chụp đã ký |
+| `GET /api/analytics/exports/{id}/verify` | Kiểm tra chữ ký, SHA-256 file, chuỗi sự kiện và manifest trước |
+| `GET /api/analytics/exports/{id}/report` | Nhóm theo `resource_type`, `action`, `stream`, `day` |
+| `GET /api/analytics/exports/{id}/events` | Truy dòng nguồn; lọc theo nhóm hoặc `resource_id`, phân trang |
+
+Volume `archive-data` chứa bản chụp, `audit-state` chứa khóa ký. Script backup đã
+bao gồm cả hai. Khi sao chép một thư mục export ra máy độc lập có thể chạy:
+
+```powershell
+python scripts/verify_archive.py D:/audit-copy/EXPORT-ID --public-key BASE64-DA-GHIM --expected-sha256 SHA256-DA-GHIM
+```
+
+Cài requirements Data trước khi chạy script. Lấy **khóa công khai và mã manifest
+từ kênh tin cậy riêng**, không tự tin khóa nằm trong file cần kiểm tra. Kẻ có cả
+quyền sửa DB, kho bản chụp và khóa ký vẫn có thể tạo lịch sử mới; rollback cả kho
+phải được phát hiện bằng checkpoint ghim bên ngoài. Đây là cơ chế phát hiện sửa
+đổi, không phải WORM hay sổ cái phân tán. Kho lạnh hiện là volume tách biệt về
+lưu trữ và truy vấn, chưa xóa lịch sử nóng, chưa áp dụng tier phần cứng.
+
+Mỗi nguồn giới hạn 50.000 sự kiện/bản chụp; vượt ngưỡng trả lỗi, không cắt dữ liệu
+âm thầm. Hai nguồn được chụp riêng, không phải snapshot đồng thời giữa hai DB.
+Định dạng phân vùng/incremental, retention và BI ngoài Core là các bước tiếp theo.
+Build Data/Workflow qua Compose để truyền named context `core_runtime`; chạy
+Python trực tiếp cần `pip install -e packages/dxos-runtime`.
+
 ## Gói nghiệp vụ khai báo (Plug & Play)
+
+### Ứng dụng có backend riêng
+
+Registry `/api/connections/applications` quản lý manifest `dxos.connection.v1` theo tenant.
+Admin cài/nâng cấp, bật/tắt, cấp credential với scope cụ thể và thu hồi từng credential.
+Gateway tra registry ở mỗi yêu cầu, nên cài ứng dụng không cần sửa mã hay restart Core.
+Backend phải được triển khai riêng ở tên dịch vụ nội bộ `<id>-backend`; registry không
+chạy code, tạo container hay nhận URL đích tùy ý. Không có UI nằm trong Core.
+
+Scope bao gồm `records.read/write`, `objects.read/write/scan`, `workflow.read/start/act`
+và `identity.delegate`. Mỗi kind/key chỉ thuộc một ứng dụng trong tenant; backend không
+được đọc loại hồ sơ hoặc workflow của ứng dụng khác. Quyền đại diện người dùng là cấp
+cho backend đáng tin cậy, giới hạn role trong manifest và luôn lấy tenant từ credential.
+Không cho đại diện role `admin`. Token ứng dụng lưu dạng SHA-256 ở registry; giá trị gốc
+chỉ trả lúc tạo. Secret nhận request từ Gateway riêng cho app được lưu trong registry,
+chỉ trả lần cài đầu và qua resolver nội bộ. Bảo vệ bản sao lưu DB như kho bí mật.
+
+Giao diện quản trị ở OpenCity `/admin/connections`. Manifest và CLI đăng ký mẫu nằm ở
+`opencity-backend/integration/manifest.json` và `scripts/register_connection.py`.
+Ứng dụng chưa đăng ký tiếp tục dùng cấu hình `EXTRA_UPSTREAMS`; sau khi cài, trạng thái
+registry luôn được ưu tiên và không fallback khi ứng dụng đã bị vô hiệu hóa.
 
 Core hỗ trợ cả gói biểu mẫu–hồ sơ–quy trình và ứng dụng có backend/frontend riêng qua API. Manifest là tùy chọn, không thay thế mọi nghiệp vụ chuyên ngành. Xem [kiến trúc](ARCHITECTURE.md) và [hướng dẫn tích hợp](https://houhackathon-chp.github.io/opencity-documents/architecture/application-integration/).
 

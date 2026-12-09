@@ -18,6 +18,8 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sess
 
 from .business import register_business_api
 from . import report_bpmn
+from .access import Identity
+from dxos_runtime import audit
 
 
 DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./workflow.db")
@@ -123,10 +125,22 @@ class ActionInput(BaseModel):
     due_at: datetime | None = None
 
 
+def workflow_event(db, instance, user, action, old_state):
+    event_id = str(uuid4())
+    db.add(Event(id=event_id, instance_id=instance.id, action=action,
+                 from_state=old_state, to_state=instance.state, actor=user,
+                 created_at=datetime.now(timezone.utc)))
+    audit.append(db, tenant=instance.tenant_id, stream="workflow", event_id=event_id,
+                 resource_type="workflow-instance", resource_id=instance.id, actor=user, action=action,
+                 details={"definition_key": instance.definition_key, "reference_id": instance.reference_id,
+                          "from_state": old_state, "to_state": instance.state})
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     app.state.definitions = load_definitions(DEFINITIONS_DIR)
     Base.metadata.create_all(engine)
+    audit.Base.metadata.create_all(engine)
     app.state.prepare_business_tables()
     yield
 
@@ -144,6 +158,9 @@ def caller(
     x_dxos_user: str | None = Header(default=None),
     x_dxos_tenant: str | None = Header(default=None),
     x_dxos_roles: str = Header(default=""),
+    x_dxos_application: str = Header(default=""),
+    x_dxos_workflow_keys: str = Header(default=""),
+    x_dxos_package_ids: str = Header(default=""),
 ) -> tuple[str, str, set[str]]:
     if not INTERNAL_SECRET or not x_internal_secret or not hmac.compare_digest(
         x_internal_secret, INTERNAL_SECRET
@@ -151,7 +168,8 @@ def caller(
         raise HTTPException(status_code=403, detail="Gateway access required")
     if not x_dxos_user or not x_dxos_tenant:
         raise HTTPException(status_code=403, detail="Identity context required")
-    return x_dxos_user, x_dxos_tenant, set(x_dxos_roles.split(","))
+    return Identity(x_dxos_user, x_dxos_tenant, set(x_dxos_roles.split(",")),
+                    x_dxos_application, x_dxos_workflow_keys.split(","), x_dxos_package_ids.split(","))
 
 
 def instance_dict(instance: Instance) -> dict:
@@ -172,7 +190,7 @@ def health() -> dict:
 
 @app.get("/definitions")
 def list_definitions(identity: tuple[str, str, set[str]] = Depends(caller)) -> list[dict]:
-    return [definition.model_dump() for definition in app.state.definitions.values()]
+    return [definition.model_dump() for definition in app.state.definitions.values() if identity.allows(definition.key)]
 
 
 @app.post("/instances", status_code=201)
@@ -182,6 +200,8 @@ def start_instance(
     db: Session = Depends(db_session),
 ) -> dict:
     user, tenant, _ = identity
+    if not identity.allows(body.definition_key):
+        raise HTTPException(403, detail="Workflow definition is outside application scope")
     definition = app.state.definitions.get(body.definition_key)
     if not definition:
         raise HTTPException(status_code=404, detail="Workflow definition not found")
@@ -203,10 +223,7 @@ def start_instance(
     )
     db.add(instance)
     db.flush()  # Parent row must exist before inserting its history event.
-    db.add(Event(
-        id=str(uuid4()), instance_id=instance.id, action="start",
-        from_state=None, to_state=instance.state, actor=user, created_at=now,
-    ))
+    workflow_event(db, instance, user, "start", None)
     if use_bpmn:
         report_bpmn.prepare(app, db, instance, DEFINITIONS_DIR)
     db.commit()
@@ -222,6 +239,8 @@ def list_instances(
 ) -> list[dict]:
     user, tenant, roles = identity
     statement = select(Instance).where(Instance.tenant_id == tenant)
+    if identity.application:
+        statement = statement.where(Instance.definition_key.in_(identity.resources))
     if not roles & {"operator", "admin"}:
         statement = statement.where(Instance.started_by == user)
     result = []
@@ -240,7 +259,7 @@ def get_instance(
 ) -> dict:
     user, tenant, roles = identity
     instance = db.get(Instance, instance_id)
-    if not instance or instance.tenant_id != tenant or (
+    if not instance or instance.tenant_id != tenant or not identity.allows(instance.definition_key) or (
         instance.started_by != user and not roles & {"operator", "admin"}
     ):
         raise HTTPException(status_code=404, detail="Workflow instance not found")
@@ -271,13 +290,12 @@ def take_action(
 ) -> dict:
     user, tenant, roles = identity
     instance = db.scalar(select(Instance).where(Instance.id == instance_id).with_for_update())
-    if not instance or instance.tenant_id != tenant:
+    if not instance or instance.tenant_id != tenant or not identity.allows(instance.definition_key):
         raise HTTPException(status_code=404, detail="Workflow instance not found")
     if db.get(report_bpmn.ReportProcess, instance.id):
         old_state = instance.state
         snapshot = report_bpmn.act(app, db, instance, action, user, roles, body.due_at if body else None)
-        db.add(Event(id=str(uuid4()), instance_id=instance.id, action=action,
-                     from_state=old_state, to_state=instance.state, actor=user, created_at=datetime.now(timezone.utc)))
+        workflow_event(db, instance, user, action, old_state)
         db.commit()
         return {**instance_dict(instance), "engine": "flowable", "bpmn": snapshot}
     definition = app.state.definitions[instance.definition_key]
@@ -286,13 +304,27 @@ def take_action(
     )
     old_state = instance.state
     instance.state = transition.to_state
-    db.add(Event(
-        id=str(uuid4()), instance_id=instance.id, action=action,
-        from_state=old_state, to_state=instance.state,
-        actor=user, created_at=datetime.now(timezone.utc),
-    ))
+    workflow_event(db, instance, user, action, old_state)
     db.commit()
     return instance_dict(instance)
+
+
+@app.get("/audit/snapshot")
+def audit_snapshot(identity=Depends(caller), db: Session = Depends(db_session)):
+    if "admin" not in identity[2]:
+        raise HTTPException(403, detail="Administrator required")
+    try:
+        rows, checkpoint = audit.snapshot(db, identity[1], "workflow")
+    except ValueError as exc:
+        raise HTTPException(413, detail=str(exc)) from exc
+    return {"entries": rows, "checkpoint": checkpoint, "verification": audit.verify(rows, checkpoint)}
+
+
+@app.get("/audit/_tenants", include_in_schema=False)
+def audit_tenants(identity=Depends(caller), db: Session = Depends(db_session)):
+    if identity[0] != "archive-worker" or "admin" not in identity[2]:
+        raise HTTPException(403, detail="Archive worker required")
+    return list(db.scalars(select(audit.Head.tenant).where(audit.Head.stream == "workflow")))
 
 
 register_business_api(app, engine, caller, Definition, permitted_transition)

@@ -8,6 +8,7 @@ Update REVIEWED only after checking the exact new release and OSI's license list
 """
 
 import re
+import hashlib
 from importlib.metadata import PackageNotFoundError, distribution
 from pathlib import Path
 
@@ -15,6 +16,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 REQUIREMENTS = ("gateway/requirements.txt", "data/requirements.txt", "workflow/requirements.txt")
 REVIEWED = {
+    "duckdb": ("1.4.4", "MIT"),
+    "cryptography": ("50.0.2", "Apache-2.0 OR BSD-3-Clause"),
     "boto3": ("1.43.116", "Apache-2.0"),
     "fastapi": ("0.158.1", "MIT"),
     "httpx": ("0.28.1", "BSD-3-Clause"),
@@ -59,6 +62,14 @@ def main() -> None:
         except PackageNotFoundError as exc:
             raise SystemExit(f"Install requirements before checking licenses: {name}") from exc
         observed = package.metadata.get("License-Expression") or package.metadata.get("License")
+        if name == "duckdb" and observed is None:
+            # 1.4.4 wheels declare MIT through the classifier and bundled license,
+            # rather than License-Expression. Fail closed if either changes.
+            files = [f for f in package.files or [] if str(f).endswith("dist-info/licenses/LICENSE")]
+            if (len(files) == 1 and "License :: OSI Approved :: MIT License" in package.metadata.get_all("Classifier", [])
+                    and hashlib.sha256(package.locate_file(files[0]).read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+                    == "7e17fd31249fa875cb3b1c5e05c6c3e99b75509f6a2804ca176c217834de1dcb"):
+                observed = "MIT"
         if package.version != approved_version or observed != approved_license:
             raise SystemExit(
                 f"{name} {package.version}: expected {approved_version} / {approved_license}, got {observed}"

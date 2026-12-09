@@ -7,4 +7,6 @@ sqlalchemy==2.1.6
 psycopg[binary]==3.3.6
 boto3==1.43.116
 python-multipart==0.0.32
+duckdb==1.4.4
+cryptography==50.0.2
 

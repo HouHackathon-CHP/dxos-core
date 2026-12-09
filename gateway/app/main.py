@@ -15,6 +15,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.openapi.utils import get_openapi
 from fastapi.responses import Response
 from jwt import PyJWKClient
+from .connections import registry_request, public_path_allowed
 
 
 ISSUER = os.getenv("KEYCLOAK_ISSUER", "http://localhost:8081/realms/dxos")
@@ -29,6 +30,10 @@ UPSTREAMS = {
     "data": os.getenv("DATA_URL", "http://localhost:8001"),
     "workflow": os.getenv("WORKFLOW_URL", "http://localhost:8002"),
     "apps": os.getenv("WORKFLOW_URL", "http://localhost:8002") + "/apps",
+    "connections": os.getenv("DATA_URL", "http://localhost:8001") + "/connections",
+    "audit": os.getenv("DATA_URL", "http://localhost:8001") + "/audit",
+    "analytics": os.getenv("DATA_URL", "http://localhost:8001") + "/analytics",
+    "intelligence": os.getenv("DATA_URL", "http://localhost:8001") + "/intelligence",
 }
 EXTRA_UPSTREAMS = json.loads(os.getenv("EXTRA_UPSTREAMS", "{}"))
 if not isinstance(EXTRA_UPSTREAMS, dict):
@@ -63,6 +68,8 @@ for service, definition in PUBLIC_GET_ROUTES.items():
         raise ValueError("Invalid public route definition")
 INTERNAL_SECRET = os.getenv("INTERNAL_GATEWAY_SECRET", "")
 JWK_CLIENT = PyJWKClient(JWKS_URL, cache_keys=True, timeout=5)
+CONNECTION_REGISTRY_ENABLED = os.getenv("CONNECTION_REGISTRY_ENABLED", "false").lower() == "true"
+PUBLIC_TENANT = os.getenv("PUBLIC_TENANT", "demo")
 
 app = FastAPI(
     title="DX-OS Core API",
@@ -150,7 +157,13 @@ def _merge_upstream_openapi(schema: dict, service_url: str, path_prefix: str, de
     for raw_path, methods in upstream.get("paths", {}).items():
         if raw_path == "/health":
             continue
-        if path_prefix == "/api/workflow" and raw_path.startswith("/apps"):
+        if raw_path.startswith(("/audit/", "/analytics/", "/intelligence/")) and path_prefix == "/api/data":
+            full_path = f"/api{raw_path}"
+            tag = "Audit & Cold Analytics"
+        elif raw_path.startswith("/connections/"):
+            full_path = f"/api{raw_path}"
+            tag = "Connected Applications"
+        elif path_prefix == "/api/workflow" and raw_path.startswith("/apps"):
             full_path = f"/api{raw_path}"
             tag = "Plug-and-Play Apps"
         else:
@@ -198,22 +211,57 @@ app.openapi = custom_openapi
     methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
 )
 async def proxy(service: str, path: str, request: Request) -> Response:
-    if service not in UPSTREAMS:
-        raise HTTPException(status_code=404, detail="Unknown service")
-    # apps shares the workflow host: prevent normalization from escaping /apps.
-    if service == "apps" and (
+    # Prevent URL normalization from escaping a service's allowed route boundary.
+    if (
         any(segment in {".", ".."} for segment in path.split("/"))
         or "\\" in path or "%" in path
     ):
         raise HTTPException(status_code=400, detail="Invalid application path")
     authorization = request.headers.get("authorization")
-    public_tenant = public_tenant_for(service, path) if request.method == "GET" and not authorization else None
-    claims = (
-        {"sub": "anonymous", "tenant_id": public_tenant, "realm_access": {"roles": ["public"]}, "azp": "public"}
-        if public_tenant is not None else claims_from_authorization(authorization)
-    )
-    if service in {"data", "workflow"} and claims.get("azp") != "dxos-cli":
-        raise HTTPException(status_code=403, detail="Use an application API for this client")
+    if "_tenants" in path.split("/"):
+        raise HTTPException(404, detail="Internal audit route")
+    if (service == "connections" and path.split("/")[0] != "applications") or (
+            service == "data" and path.split("/")[0] == "connections"):
+        raise HTTPException(404, detail="Internal connection route")
+    connected = None
+    scoped = None
+    upstream_url = UPSTREAMS.get(service)
+    if authorization and authorization.startswith("Bearer dxapp."):
+        if not CONNECTION_REGISTRY_ENABLED or service not in {"data", "workflow", "intelligence"}:
+            raise HTTPException(403, detail="Application credentials cannot access this service")
+        scoped = await registry_request(UPSTREAMS["data"], INTERNAL_SECRET, "POST", "authorize", body={
+            "token": authorization[7:], "service": service, "path": path, "method": request.method,
+            "user": request.headers.get("x-dxos-user"),
+            "roles": [x for x in request.headers.get("x-dxos-roles", "").split(",") if x],
+        })
+        claims = {"sub": scoped["user"], "tenant_id": scoped["tenant"],
+                  "realm_access": {"roles": scoped["roles"]}, "azp": "connected-app"}
+    else:
+        claims = claims_from_authorization(authorization) if authorization else None
+        if CONNECTION_REGISTRY_ENABLED and service not in {"data", "workflow", "apps", "connections", "audit", "analytics", "intelligence"}:
+            connected = await registry_request(UPSTREAMS["data"], INTERNAL_SECRET, "GET", "resolve/" + service,
+                                               tenant=claims["tenant_id"] if claims else PUBLIC_TENANT,
+                                               missing=True)
+            if connected:
+                upstream_url = connected["upstream"]
+        public_tenant = None
+        if request.method == "GET" and claims is None:
+            if connected:
+                if public_path_allowed(connected["manifest"]["public_get"], path):
+                    public_tenant = PUBLIC_TENANT
+            else:
+                public_tenant = public_tenant_for(service, path)
+        if claims is None:
+            if public_tenant is None:
+                if upstream_url is None:
+                    raise HTTPException(404, detail="Unknown service")
+                raise HTTPException(401, detail="Bearer token required")
+            claims = {"sub": "anonymous", "tenant_id": public_tenant,
+                      "realm_access": {"roles": ["public"]}, "azp": "public"}
+        if service in {"data", "workflow"} and claims.get("azp") != "dxos-cli":
+            raise HTTPException(status_code=403, detail="Use an application API for this client")
+    if not upstream_url:
+        raise HTTPException(404, detail="Unknown service")
     roles = claims.get("realm_access", {}).get("roles", [])
     # Never trust identity headers from the caller. Only the gateway can set them.
     headers = {
@@ -221,13 +269,18 @@ async def proxy(service: str, path: str, request: Request) -> Response:
         "X-DXOS-Tenant": claims["tenant_id"],
         "X-DXOS-Unit": claims.get("unit_id", ""),
         "X-DXOS-Roles": ",".join(role for role in roles if isinstance(role, str)),
-        "X-Internal-Secret": INTERNAL_SECRET,
+        "X-Internal-Secret": connected["upstream_secret"] if connected else INTERNAL_SECRET,
     }
+    if scoped:
+        headers.update({"X-DXOS-Application": scoped["application"],
+                        "X-DXOS-Record-Kinds": ",".join(scoped["record_kinds"]),
+                        "X-DXOS-Workflow-Keys": ",".join(scoped["workflow_keys"]),
+                        "X-DXOS-Package-Ids": ",".join(scoped.get("package_ids", []))})
+    if request.headers.get("idempotency-key"):
+        headers["Idempotency-Key"] = request.headers["idempotency-key"]
     if request.headers.get("content-type"):
         headers["Content-Type"] = request.headers["content-type"]
-    if service == "apps" and request.headers.get("idempotency-key"):
-        headers["Idempotency-Key"] = request.headers["idempotency-key"]
-    url = f"{UPSTREAMS[service].rstrip('/')}/{path}"
+    url = f"{upstream_url.rstrip('/')}/{path}"
     try:
         async with httpx.AsyncClient(timeout=30) as client:
             upstream = await client.request(
