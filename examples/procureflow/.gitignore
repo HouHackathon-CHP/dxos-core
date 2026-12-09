@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: 2026 HouHackathon-CHP
+# SPDX-License-Identifier: Apache-2.0
+node_modules/
+dist/
+web/public/procurement.bundle.json
+.demo-accounts.env*
+.env
+__pycache__/
+.pytest_cache/
+test-results/
+playwright-report/

@@ -1,0 +1,11 @@
+{
+  "request": {"fields": {
+    "item": {"type": "string", "label": "Hàng hóa hoặc dịch vụ cần mua", "max_length": 300},
+    "department": {"type": "string", "label": "Bộ phận đề nghị", "max_length": 200},
+    "quantity": {"type": "string", "label": "Số lượng", "choices": ["1", "2", "3", "5", "10", "20", "50", "100"]},
+    "budget_band": {"type": "string", "label": "Khoảng ngân sách dự kiến", "choices": ["Dưới 5 triệu đồng", "5–20 triệu đồng", "20–100 triệu đồng", "Trên 100 triệu đồng"]},
+    "reason": {"type": "string", "label": "Lý do và yêu cầu sử dụng", "max_length": 4000},
+    "supplier": {"type": "string", "label": "Nhà cung cấp sau khi được duyệt", "required": false, "max_length": 300},
+    "delivery_notes": {"type": "string", "label": "Kết quả mua hàng và giao nhận", "required": false, "max_length": 4000}
+  }}
+}

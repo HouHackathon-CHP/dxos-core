@@ -1,0 +1,11 @@
+ProcureFlow (dxos-core/examples/procureflow)
+Copyright 2026 HouHackathon-CHP
+Source code and declarative package: Apache-2.0; see LICENSE.
+
+Direct libraries selected for the standalone browser portal:
+- oidc-client-ts 3.5.0: Apache-2.0, https://github.com/authts/oidc-client-ts
+- Vite 6.4.5 (build/development): MIT, https://github.com/vitejs/vite
+- Playwright 1.65.2 (testing): Apache-2.0, https://github.com/microsoft/playwright
+
+The application uses the running DX-OS platform API. Core, Flowable and Keycloak
+remain separately licensed services; this example accesses their public APIs.

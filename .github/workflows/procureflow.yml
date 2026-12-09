@@ -1,0 +1,157 @@
+# SPDX-FileCopyrightText: 2026 HouHackathon-CHP
+# SPDX-License-Identifier: Apache-2.0
+name: Verify ProcureFlow example
+on:
+  push:
+    branches: [main, dev]
+    paths:
+      - examples/procureflow/**
+      - .github/workflows/procureflow.yml
+      - gateway/**
+      - data/**
+      - workflow/**
+      - packages/dxos-runtime/**
+      - identity/**
+      - compose*.yaml
+      - .env.example
+      - REUSE.toml
+      - LICENSES/**
+  pull_request:
+    paths:
+      - examples/procureflow/**
+      - .github/workflows/procureflow.yml
+      - gateway/**
+      - data/**
+      - workflow/**
+      - packages/dxos-runtime/**
+      - identity/**
+      - compose*.yaml
+      - .env.example
+      - REUSE.toml
+      - LICENSES/**
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Môi trường triển khai portal (production yêu cầu chọn tag)
+        type: choice
+        required: true
+        default: staging
+        options: [staging, production]
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+defaults:
+  run:
+    working-directory: examples/procureflow
+jobs:
+  portal:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: examples/procureflow/package-lock.json
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: npm ci
+      - run: npm run build
+      - run: npm run check:licenses
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:ui
+      - run: |
+          mkdir -p dist/licenses
+          cp LICENSE NOTICE dist/licenses/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: procurement-portal-and-installable-bundle
+          path: examples/procureflow/dist/
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Install Core contract dependencies
+        run: python -m pip install -r workflow/requirements.txt
+        working-directory: .
+      - name: Validate package against Core in the same checkout
+        run: python -m unittest discover -s tests -v
+      - name: Start Core alone
+        working-directory: .
+        run: docker compose --env-file .env.example -p procurement-example-test -f compose.yaml -f compose.pnp-test.yaml up --build -d
+      - name: Provision isolated demo accounts
+        run: python scripts/demo.py setup --core-env ../../.env.example --gateway http://localhost:18000 --identity http://localhost:18081
+      - name: Exercise package without editing or restarting Core
+        run: python scripts/smoke.py --compose-project procurement-example-test
+      - name: Diagnose failure
+        if: failure()
+        working-directory: .
+        run: docker compose --env-file .env.example -p procurement-example-test -f compose.yaml -f compose.pnp-test.yaml logs --tail 80 gateway workflow data flowable
+      - name: Stop isolated Core
+        if: always()
+        working-directory: .
+        run: docker compose --env-file .env.example -p procurement-example-test -f compose.yaml -f compose.pnp-test.yaml down --volumes
+  reuse:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: fsfe/reuse-action@v5
+  deploy:
+    name: Deploy ProcureFlow portal
+    needs: [portal, package, reuse]
+    if: >-
+      github.repository == 'HouHackathon-CHP/dxos-core' &&
+      ((github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+       (github.event_name == 'workflow_dispatch' &&
+        (inputs.environment == 'staging' || github.ref_type == 'tag')))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    environment: procurement-${{ inputs.environment || 'staging' }}
+    concurrency:
+      group: procurement-deploy-${{ inputs.environment || 'staging' }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: examples/procureflow/package-lock.json
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Build portal for the selected environment
+        env:
+          VITE_DXOS_API_URL: ${{ vars.DXOS_API_URL }}
+          VITE_DXOS_AUTHORITY: ${{ vars.DXOS_AUTHORITY }}
+          VITE_PUBLIC_BASE: ${{ vars.PROCUREMENT_PUBLIC_BASE }}
+        run: |
+          node --input-type=module <<'JS'
+          for (const name of ['VITE_DXOS_API_URL', 'VITE_DXOS_AUTHORITY']) {
+            const value = process.env[name];
+            const url = new URL(value);
+            if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash || value.endsWith('/')) {
+              throw new Error(name + ' must be an HTTPS URL without credentials, query, fragment, or a trailing slash');
+            }
+          }
+          JS
+          npm ci
+          npm run build -- --base "${VITE_PUBLIC_BASE:-/}"
+          mkdir -p dist/licenses
+          cp LICENSE NOTICE dist/licenses/
+      - name: Publish static portal over SSH
+        env:
+          SERVER_HOST: ${{ vars.SERVER_HOST }}
+          SERVER_PORT: ${{ vars.SERVER_PORT || '22' }}
+          SERVER_USER: ${{ vars.SERVER_USER }}
+          SERVER_SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
+          SERVER_KNOWN_HOSTS: ${{ secrets.SERVER_KNOWN_HOSTS }}
+          DEPLOY_ROOT: ${{ vars.PROCUREMENT_DEPLOY_ROOT }}
+        run: bash scripts/publish_portal.sh
