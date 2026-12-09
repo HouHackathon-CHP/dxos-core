@@ -106,6 +106,8 @@ services:
   gateway:
     build: ./gateway
     environment:
+      CONNECTION_REGISTRY_ENABLED: "true"
+      PUBLIC_TENANT: demo
       KEYCLOAK_ISSUER: http://localhost:8081/realms/dxos
       KEYCLOAK_JWKS_URL: http://identity:8080/realms/dxos/protocol/openid-connect/certs
       ALLOWED_CLIENT_IDS: dxos-cli,dxos-web,dxos-mobile

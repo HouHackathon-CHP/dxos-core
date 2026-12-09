@@ -18,6 +18,7 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sess
 
 from .business import register_business_api
 from . import report_bpmn
+from .access import Identity
 
 
 DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./workflow.db")
@@ -144,6 +145,8 @@ def caller(
     x_dxos_user: str | None = Header(default=None),
     x_dxos_tenant: str | None = Header(default=None),
     x_dxos_roles: str = Header(default=""),
+    x_dxos_application: str = Header(default=""),
+    x_dxos_workflow_keys: str = Header(default=""),
 ) -> tuple[str, str, set[str]]:
     if not INTERNAL_SECRET or not x_internal_secret or not hmac.compare_digest(
         x_internal_secret, INTERNAL_SECRET
@@ -151,7 +154,8 @@ def caller(
         raise HTTPException(status_code=403, detail="Gateway access required")
     if not x_dxos_user or not x_dxos_tenant:
         raise HTTPException(status_code=403, detail="Identity context required")
-    return x_dxos_user, x_dxos_tenant, set(x_dxos_roles.split(","))
+    return Identity(x_dxos_user, x_dxos_tenant, set(x_dxos_roles.split(",")),
+                    x_dxos_application, x_dxos_workflow_keys.split(","))
 
 
 def instance_dict(instance: Instance) -> dict:
@@ -172,7 +176,7 @@ def health() -> dict:
 
 @app.get("/definitions")
 def list_definitions(identity: tuple[str, str, set[str]] = Depends(caller)) -> list[dict]:
-    return [definition.model_dump() for definition in app.state.definitions.values()]
+    return [definition.model_dump() for definition in app.state.definitions.values() if identity.allows(definition.key)]
 
 
 @app.post("/instances", status_code=201)
@@ -182,6 +186,8 @@ def start_instance(
     db: Session = Depends(db_session),
 ) -> dict:
     user, tenant, _ = identity
+    if not identity.allows(body.definition_key):
+        raise HTTPException(403, detail="Workflow definition is outside application scope")
     definition = app.state.definitions.get(body.definition_key)
     if not definition:
         raise HTTPException(status_code=404, detail="Workflow definition not found")
@@ -222,6 +228,8 @@ def list_instances(
 ) -> list[dict]:
     user, tenant, roles = identity
     statement = select(Instance).where(Instance.tenant_id == tenant)
+    if identity.application:
+        statement = statement.where(Instance.definition_key.in_(identity.resources))
     if not roles & {"operator", "admin"}:
         statement = statement.where(Instance.started_by == user)
     result = []
@@ -240,7 +248,7 @@ def get_instance(
 ) -> dict:
     user, tenant, roles = identity
     instance = db.get(Instance, instance_id)
-    if not instance or instance.tenant_id != tenant or (
+    if not instance or instance.tenant_id != tenant or not identity.allows(instance.definition_key) or (
         instance.started_by != user and not roles & {"operator", "admin"}
     ):
         raise HTTPException(status_code=404, detail="Workflow instance not found")
@@ -271,7 +279,7 @@ def take_action(
 ) -> dict:
     user, tenant, roles = identity
     instance = db.scalar(select(Instance).where(Instance.id == instance_id).with_for_update())
-    if not instance or instance.tenant_id != tenant:
+    if not instance or instance.tenant_id != tenant or not identity.allows(instance.definition_key):
         raise HTTPException(status_code=404, detail="Workflow instance not found")
     if db.get(report_bpmn.ReportProcess, instance.id):
         old_state = instance.state

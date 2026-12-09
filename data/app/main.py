@@ -19,6 +19,8 @@ from sqlalchemy import JSON, DateTime, ForeignKey, String, create_engine, select
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 
 from .malware import scan
+from .access import Identity
+from .connections import register_connection_api
 
 
 DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./data.db")
@@ -104,6 +106,7 @@ def ensure_bucket(client) -> None:
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     Base.metadata.create_all(engine)
+    app.state.prepare_connection_tables()
     yield
 
 
@@ -120,6 +123,8 @@ def caller(
     x_dxos_user: str | None = Header(default=None),
     x_dxos_tenant: str | None = Header(default=None),
     x_dxos_roles: str = Header(default=""),
+    x_dxos_application: str = Header(default=""),
+    x_dxos_record_kinds: str = Header(default=""),
 ) -> tuple[str, str, set[str]]:
     if not INTERNAL_SECRET or not x_internal_secret or not hmac.compare_digest(
         x_internal_secret, INTERNAL_SECRET
@@ -127,7 +132,8 @@ def caller(
         raise HTTPException(status_code=403, detail="Gateway access required")
     if not x_dxos_user or not x_dxos_tenant:
         raise HTTPException(status_code=403, detail="Identity context required")
-    return x_dxos_user, x_dxos_tenant, set(x_dxos_roles.split(","))
+    return Identity(x_dxos_user, x_dxos_tenant, set(x_dxos_roles.split(",")),
+                    x_dxos_application, x_dxos_record_kinds.split(","))
 
 
 def may_read(owner: str, user: str, roles: set[str]) -> bool:
@@ -157,6 +163,8 @@ def create_record(
     db: Session = Depends(db_session),
 ) -> dict:
     user, tenant, _ = identity
+    if not identity.allows(body.kind):
+        raise HTTPException(403, detail="Record kind is outside application scope")
     now = datetime.now(timezone.utc)
     record = Record(
         id=str(uuid4()), tenant_id=tenant, kind=body.kind, payload=body.payload,
@@ -179,6 +187,8 @@ def list_records(
 ) -> list[dict]:
     user, tenant, roles = identity
     statement = select(Record).where(Record.tenant_id == tenant)
+    if identity.application:
+        statement = statement.where(Record.kind.in_(identity.resources))
     if not roles & {"operator", "admin"}:
         statement = statement.where(Record.created_by == user)
     return [record_dict(row) for row in db.scalars(statement.order_by(Record.created_at.desc()))]
@@ -192,7 +202,7 @@ def get_record(
 ) -> dict:
     user, tenant, roles = identity
     record = db.get(Record, record_id)
-    if not record or record.tenant_id != tenant or not may_read(record.created_by, user, roles):
+    if not record or record.tenant_id != tenant or not identity.allows(record.kind) or not may_read(record.created_by, user, roles):
         raise HTTPException(status_code=404, detail="Record not found")
     return record_dict(record)
 
@@ -206,7 +216,7 @@ def update_record(
 ) -> dict:
     user, tenant, roles = identity
     record = db.get(Record, record_id)
-    if not record or record.tenant_id != tenant or not may_read(record.created_by, user, roles):
+    if not record or record.tenant_id != tenant or not identity.allows(record.kind) or not may_read(record.created_by, user, roles):
         raise HTTPException(status_code=404, detail="Record not found")
     record.payload = body.payload
     now = datetime.now(timezone.utc)
@@ -227,7 +237,7 @@ def record_history(
 ) -> list[dict]:
     user, tenant, roles = identity
     record = db.get(Record, record_id)
-    if not record or record.tenant_id != tenant or not may_read(record.created_by, user, roles):
+    if not record or record.tenant_id != tenant or not identity.allows(record.kind) or not may_read(record.created_by, user, roles):
         raise HTTPException(status_code=404, detail="Record not found")
     events = db.scalars(
         select(RecordEvent)
@@ -249,9 +259,11 @@ def upload_object(
     db: Session = Depends(db_session),
 ) -> dict:
     user, tenant, roles = identity
+    if identity.application and not record_id:
+        raise HTTPException(403, detail="Application uploads must be attached to an allowed record")
     if record_id:
         record = db.get(Record, record_id)
-        if not record or record.tenant_id != tenant or not may_read(record.created_by, user, roles):
+        if not record or record.tenant_id != tenant or not identity.allows(record.kind) or not may_read(record.created_by, user, roles):
             raise HTTPException(status_code=404, detail="Record not found")
     contents = file.file.read(MAX_UPLOAD_BYTES + 1)
     if len(contents) > MAX_UPLOAD_BYTES:
@@ -296,8 +308,15 @@ def download_object(
     item = db.get(StoredObject, object_id)
     if not item or item.tenant_id != tenant or not may_read(item.created_by, user, roles):
         raise HTTPException(status_code=404, detail="Object not found")
+    if identity.application:
+        record = db.get(Record, item.record_id) if item.record_id else None
+        if not record or not identity.allows(record.kind):
+            raise HTTPException(404, detail="Object not found")
     try:
         source = s3_client().get_object(Bucket=S3_BUCKET, Key=item.object_key)["Body"]
     except (BotoCoreError, ClientError) as exc:
         raise HTTPException(status_code=503, detail="Object storage unavailable") from exc
     return StreamingResponse(source.iter_chunks(), media_type=item.content_type)
+
+
+register_connection_api(app, engine, caller, INTERNAL_SECRET)

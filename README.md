@@ -80,6 +80,27 @@ dxos-core/
 
 ## Gói nghiệp vụ khai báo (Plug & Play)
 
+### Ứng dụng có backend riêng
+
+Registry `/api/connections/applications` quản lý manifest `dxos.connection.v1` theo tenant.
+Admin cài/nâng cấp, bật/tắt, cấp credential với scope cụ thể và thu hồi từng credential.
+Gateway tra registry ở mỗi yêu cầu, nên cài ứng dụng không cần sửa mã hay restart Core.
+Backend phải được triển khai riêng ở tên dịch vụ nội bộ `<id>-backend`; registry không
+chạy code, tạo container hay nhận URL đích tùy ý. Không có UI nằm trong Core.
+
+Scope bao gồm `records.read/write`, `objects.read/write/scan`, `workflow.read/start/act`
+và `identity.delegate`. Mỗi kind/key chỉ thuộc một ứng dụng trong tenant; backend không
+được đọc loại hồ sơ hoặc workflow của ứng dụng khác. Quyền đại diện người dùng là cấp
+cho backend đáng tin cậy, giới hạn role trong manifest và luôn lấy tenant từ credential.
+Không cho đại diện role `admin`. Token ứng dụng lưu dạng SHA-256 ở registry; giá trị gốc
+chỉ trả lúc tạo. Secret nhận request từ Gateway riêng cho app được lưu trong registry,
+chỉ trả lần cài đầu và qua resolver nội bộ. Bảo vệ bản sao lưu DB như kho bí mật.
+
+Giao diện quản trị ở OpenCity `/admin/connections`. Manifest và CLI đăng ký mẫu nằm ở
+`opencity-backend/integration/manifest.json` và `scripts/register_connection.py`.
+Ứng dụng chưa đăng ký tiếp tục dùng cấu hình `EXTRA_UPSTREAMS`; sau khi cài, trạng thái
+registry luôn được ưu tiên và không fallback khi ứng dụng đã bị vô hiệu hóa.
+
 Core hỗ trợ cả gói biểu mẫu–hồ sơ–quy trình và ứng dụng có backend/frontend riêng qua API. Manifest là tùy chọn, không thay thế mọi nghiệp vụ chuyên ngành. Xem [kiến trúc](ARCHITECTURE.md) và [hướng dẫn tích hợp](https://houhackathon-chp.github.io/opencity-documents/architecture/application-integration/).
 
 Bộ thực thi gói nghiệp vụ bổ sung gói model/form/workflow theo tenant,

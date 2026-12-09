@@ -79,6 +79,8 @@ Mỗi repo phát hành bằng tag SemVer chung (ví dụ `1.2.2`). Máy chủ de
 
 Theo khung DX-OS, Tầng 2 là năng lực H-P-D-I dùng chung, Tầng 3 là ứng dụng chuyên ngành. Repo không tương ứng một-một với tầng: `/apps` là giao diện chung, còn các trang đô thị là trải nghiệm chuyên ngành. AI hiện phục vụ OpenCity, chưa phải trợ lý dùng chung cho mọi lĩnh vực.
 
-Gói `dxos.bizapp.v1` cài model/form/role/BPMN theo tenant, giữ revision cho từng hồ sơ và dùng UI chung. Ứng dụng phức tạp vẫn giữ backend/frontend riêng qua `EXTRA_UPSTREAMS` và API core. Mapping upstream được áp dụng lúc triển khai; không tự đăng ký service hoặc sinh code nghiệp vụ.
+Gói `dxos.bizapp.v1` cài model/form/role/BPMN theo tenant, giữ revision cho từng hồ sơ và dùng UI chung. Ứng dụng độc lập đăng ký manifest `dxos.connection.v1` qua `/api/connections/applications`: cài/nâng cấp, bật/tắt, cấp/thu hồi credential theo scope và lưu lịch sử. Gateway tra registry ở mỗi yêu cầu; vô hiệu hóa chặn cả người dùng vào app và backend gọi Core. `EXTRA_UPSTREAMS` còn dành cho triển khai cũ chưa đăng ký.
+
+Manifest kết nối chỉ định backend theo quy ước DNS nội bộ `<id>-backend`, không nhận URL tùy ý. Record kind và workflow key được dành riêng theo app trong từng tenant. Credential chỉ được cấp một tập con scope của manifest và mất quyền ngay khi scope bị rút ở bản nâng cấp. `identity.delegate` là quyền rõ ràng để backend đáng tin cậy đại diện người dùng; tenant lấy từ credential, vai trò bị giới hạn bởi manifest, không cho đại diện role `admin`. Đây là ủy quyền cho backend, không phải chứng minh chữ ký người dùng cuối. Credential và secret riêng của app chỉ lưu ở backend; browser/mobile không giữ chúng.
 
 Đã có Flowable, ClamAV trước storage, backup/restore drill và đóng gói nguồn. Chưa có SDK/registry động, connector service task tùy ý, hash-chain, hot/cold archive, MQTT/NGSI-LD hoặc RAG chung theo tenant. Gói BPMN bị giới hạn grammar; không phải môi trường chạy plugin code.
