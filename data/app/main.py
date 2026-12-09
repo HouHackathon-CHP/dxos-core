@@ -24,6 +24,7 @@ from .connections import register_connection_api
 from dxos_runtime import audit
 from .analytics import register_analytics
 from .intelligence import register_intelligence
+from .identity_admin import register_identity_admin
 
 
 DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./data.db")
@@ -336,3 +337,4 @@ def download_object(
 register_connection_api(app, engine, caller, INTERNAL_SECRET)
 register_analytics(app, engine, caller, INTERNAL_SECRET)
 register_intelligence(app, engine, caller)
+register_identity_admin(app, engine, caller)

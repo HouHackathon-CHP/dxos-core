@@ -80,6 +80,10 @@ dxos-core/
 
 ## Nhật ký kiểm chứng và kho dữ liệu lịch sử
 
+Quản trị người dùng theo tenant: API `/api/identity/*` và giao diện Tầng 2
+`/admin/users` dùng role riêng `tenant_admin`, kiểm tra lại phạm vi tại Keycloak,
+chỉ gán role theo policy và ghi audit. Xem [cấu hình, API và kiểm thử](docs/tenant-identity.md).
+
 Năng lực AI dùng chung `POST /api/intelligence/classify` nhận văn bản, danh sách
 nhãn và ví dụ tham chiếu từ bất kỳ gói nghiệp vụ nào. Provider nằm ngoài Core,
 cấu hình bằng `INTELLIGENCE_URL` và `INTELLIGENCE_SECRET` của Data. OpenCity Compose

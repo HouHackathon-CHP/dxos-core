@@ -1,0 +1,45 @@
+{
+  "demo": {
+    "label": "OpenCity demo",
+    "roles": {
+      "citizen": "Người dân",
+      "reports_operator": "Xử lý phản ánh",
+      "reports_dispatcher": "Điều phối phản ánh",
+      "bulletins_operator": "Tin và cảnh báo",
+      "surveys_operator": "Khảo sát",
+      "appointments_operator": "Lịch hẹn",
+      "administrative_feedback_operator": "Phản ánh thủ tục",
+      "air_quality_operator": "Chất lượng không khí",
+      "business_feedback_operator": "Kiến nghị doanh nghiệp",
+      "hotlines_operator": "Đường dây nóng",
+      "communications_operator": "Truyền thông",
+      "community_groups_operator": "Nhóm cộng đồng",
+      "social_feedback_operator": "Góp ý xã hội",
+      "digital_ward_operator": "Xã/phường số",
+      "bus_search_operator": "Xe buýt",
+      "tourism_operator": "Du lịch",
+      "facilities_operator": "Cơ sở công cộng",
+      "parking_operator": "Điểm đỗ xe"
+    },
+    "attributes": {
+      "unit_id": {
+        "label": "Đơn vị xử lý",
+        "choices": {
+          "infrastructure": "Hạ tầng và chiếu sáng",
+          "environment": "Môi trường",
+          "transport": "Giao thông",
+          "intake": "Tiếp nhận"
+        }
+      }
+    }
+  },
+  "procure-demo": {
+    "label": "ProcureFlow demo",
+    "roles": {
+      "purchase_requester": "Người đề nghị",
+      "purchase_finance": "Tài chính",
+      "purchase_approver": "Phê duyệt",
+      "purchase_buyer": "Mua hàng"
+    }
+  }
+}

@@ -34,6 +34,7 @@ UPSTREAMS = {
     "audit": os.getenv("DATA_URL", "http://localhost:8001") + "/audit",
     "analytics": os.getenv("DATA_URL", "http://localhost:8001") + "/analytics",
     "intelligence": os.getenv("DATA_URL", "http://localhost:8001") + "/intelligence",
+    "identity": os.getenv("DATA_URL", "http://localhost:8001") + "/identity",
 }
 EXTRA_UPSTREAMS = json.loads(os.getenv("EXTRA_UPSTREAMS", "{}"))
 if not isinstance(EXTRA_UPSTREAMS, dict):
@@ -109,6 +110,8 @@ def claims_from_authorization(authorization: str | None) -> dict:
         raise HTTPException(status_code=403, detail="Client is not allowed")
     tenant = claims.get("tenant_id")
     if not isinstance(tenant, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", tenant):
+        if "tenant_admin" in claims.get("realm_access", {}).get("roles", []):
+            raise HTTPException(403, detail="Tenant administrator requires an explicit tenant claim")
         tenant = "demo"
         claims["tenant_id"] = tenant
     unit = claims.get("unit_id")
@@ -160,6 +163,9 @@ def _merge_upstream_openapi(schema: dict, service_url: str, path_prefix: str, de
         if raw_path.startswith(("/audit/", "/analytics/", "/intelligence/")) and path_prefix == "/api/data":
             full_path = f"/api{raw_path}"
             tag = "Audit & Cold Analytics"
+        elif path_prefix == "/api/data" and raw_path.startswith("/identity/"):
+            full_path = f"/api{raw_path}"
+            tag = "Tenant Identity"
         elif raw_path.startswith("/connections/"):
             full_path = f"/api{raw_path}"
             tag = "Connected Applications"
@@ -238,7 +244,7 @@ async def proxy(service: str, path: str, request: Request) -> Response:
                   "realm_access": {"roles": scoped["roles"]}, "azp": "connected-app"}
     else:
         claims = claims_from_authorization(authorization) if authorization else None
-        if CONNECTION_REGISTRY_ENABLED and service not in {"data", "workflow", "apps", "connections", "audit", "analytics", "intelligence"}:
+        if CONNECTION_REGISTRY_ENABLED and service not in {"data", "workflow", "apps", "connections", "audit", "analytics", "intelligence", "identity"}:
             connected = await registry_request(UPSTREAMS["data"], INTERNAL_SECRET, "GET", "resolve/" + service,
                                                tenant=claims["tenant_id"] if claims else PUBLIC_TENANT,
                                                missing=True)
