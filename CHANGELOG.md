@@ -8,13 +8,18 @@ và dự án này tuân thủ [Semantic Versioning](https://semver.org/spec/v2.0
 ## Chưa phát hành
 
 ### Các thay đổi khác
+- Merge pull request #29 from HouHackathon-CHP/dev - Trần Trọng Chiến ([@blueMonkey23](https://github.com/blueMonkey23)) in [293341f](https://github.com/HouHackathon-CHP/dxos-core/commit/293341f6c3b6dc1483aaf92446a933767b3662c1)
 - Merge pull request #28 from HouHackathon-CHP/dev - Nguyễn Hà Phương ([@ourstorycomic](https://github.com/ourstorycomic)) in [0053f45](https://github.com/HouHackathon-CHP/dxos-core/commit/0053f45acb1910c0f29f208c1aa9c26e99501a89)
 
 ### Tài liệu
+- **changelog**: update CHANGELOG.md [skip ci] - github-actions[bot] in [74898ce](https://github.com/HouHackathon-CHP/dxos-core/commit/74898ce07f7bd76f757f1780ce4ffa750f64d4e9)
 - point plug and play demo to independent procurement package - Trần Trọng Chiến ([@blueMonkey23](https://github.com/blueMonkey23)) in [96cb7db](https://github.com/HouHackathon-CHP/dxos-core/commit/96cb7db1958dfac6d60b01f570058b03b2e7f769)
 
 ### Đã sửa
 - validate BPMN branch values against task actions - Trần Trọng Chiến ([@blueMonkey23](https://github.com/blueMonkey23)) in [17be6bf](https://github.com/HouHackathon-CHP/dxos-core/commit/17be6bfac5542de39d07b55004227782d43af05c)
+
+### Đã thay đổi
+- **examples**: move ProcureFlow into Core - Trần Trọng Chiến ([@blueMonkey23](https://github.com/blueMonkey23)) in [17914ff](https://github.com/HouHackathon-CHP/dxos-core/commit/17914ffed57011014c82be96e34e75de5fe71b49)
 
 ### Đã thêm
 - expose reusable AI and scope business cases by application - Trần Trọng Chiến ([@blueMonkey23](https://github.com/blueMonkey23)) in [96d91d5](https://github.com/HouHackathon-CHP/dxos-core/commit/96d91d53320667f8ab690d28f89287ceacbe9048)
