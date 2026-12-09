@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 HouHackathon-CHP
 // SPDX-License-Identifier: Apache-2.0
-import { manager, api, claims, sessionUser, portalHome, callbackPath } from './auth.js';
+import { manager, api, claims, portalHome, callbackPath } from './auth.js';
 import './style.css';
 
 const root = document.querySelector('#app');
@@ -12,9 +12,8 @@ const names = { budget_review: 'Kiểm tra ngân sách', approval: 'Chờ phê d
   create: 'Tạo đề nghị', update: 'Cập nhật thông tin', purchase_requester: 'Người đề nghị', purchase_finance: 'Tài chính',
   purchase_approver: 'Người phê duyệt', purchase_buyer: 'Mua hàng', admin: 'Quản trị gói' };
 const title = value => names[value] || value;
-const state = { user: null, bundle: null, form: null, installed: null, packageStatus: 'loading', cases: [], detail: null, busy: false, error: '', notice: '', audit: null };
+const state = { user: null, bundle: null, form: null, installed: null, cases: [], detail: null, busy: false, error: '', notice: '', audit: null };
 let createKey = null;
-let ready = false;
 
 function node(tag, props = {}, ...children) {
   const element = document.createElement(tag);
@@ -38,23 +37,10 @@ const roles = () => claims(state.user).realm_access?.roles || [];
 const admin = () => roles().includes('admin');
 
 async function refresh() {
-  state.packageStatus = 'loading';
-  try {
-    const installed = await call(`${base}/packages`);
-    state.installed = installed.find(item => item.id === 'procurement') || null;
-    state.packageStatus = state.installed ? (state.installed.enabled ? 'enabled' : 'disabled') : 'unavailable';
-  } catch (error) {
-    state.packageStatus = 'error'; state.installed = null; state.form = null;
-    throw error;
-  }
-  const [cases, form] = await Promise.all([call(`${base}/cases?package=procurement&limit=200`),
-    state.installed?.enabled ? call(`${base}/packages/procurement/models/request/form`) : null]);
-  state.cases = cases; state.form = form;
-}
-function packageLabel() {
-  return { loading: 'Đang kiểm tra…', error: 'Không đọc được trạng thái', disabled: 'Đã vô hiệu hóa',
-    unavailable: admin() ? 'Chưa cài cho đơn vị này' : 'Chưa được cấp quyền hoặc chưa cài',
-    enabled: `Đang bật · ${state.installed?.version}` }[state.packageStatus];
+  const [installed, cases] = await Promise.all([call(`${base}/packages`), call(`${base}/cases?package=procurement&limit=200`)]);
+  state.installed = installed.find(item => item.id === 'procurement') || null;
+  state.cases = cases;
+  state.form = state.installed?.enabled ? await call(`${base}/packages/procurement/models/request/form`) : null;
 }
 async function open(id) { state.detail = await call(`${base}/cases/${encodeURIComponent(id)}`); }
 async function run(work) {
@@ -161,10 +147,7 @@ function render() {
   const content = !authenticated ? panel('Bắt đầu với đúng vai trò', node('p', {}, 'Đăng nhập tài khoản đề nghị, tài chính, phê duyệt hoặc mua hàng. Quản trị viên cài gói trước khi lập đề nghị đầu tiên.'),
     button('Đăng nhập bằng DX-OS', () => manager.signinRedirect())) : [
     node('div', { class: 'metrics' }, [['Đề nghị hiển thị', state.cases.length], ['Đang xử lý', state.cases.filter(c => !['completed', 'rejected', 'cancelled'].includes(c.state)).length],
-      ['Gói nghiệp vụ', packageLabel()]].map(([label, value]) => node('div', {}, node('span', {}, label), node('strong', {}, value)))),
-    state.packageStatus === 'unavailable' && node('p', { class: 'notice' }, admin()
-      ? 'Đơn vị hiện tại chưa có gói mua sắm. Bạn có thể cài gói ở bên dưới.'
-      : 'Gói mua sắm được cấp theo đơn vị và vai trò. Nhờ quản trị viên kiểm tra quyền của bạn và cài gói cho đơn vị nếu cần.'),
+      ['Gói nghiệp vụ', state.installed?.enabled ? `Đang bật · ${state.installed.version}` : 'Chưa kích hoạt']].map(([label, value]) => node('div', {}, node('span', {}, label), node('strong', {}, value)))),
     admin() && adminPanel(),
     node('div', { class: 'workspace' }, node('div', { class: 'column' }, canCreate && panel('Đề nghị mới', createForm()),
       panel('Danh sách đề nghị', button('Làm mới danh sách', refresh, true),
@@ -179,38 +162,15 @@ function render() {
 }
 
 async function boot() {
-  if (location.pathname === callbackPath && window.self !== window.top) {
-    await manager.signinSilentCallback(); return;
-  }
   render();
   try {
     if (location.pathname === callbackPath) { state.user = await manager.signinRedirectCallback(); history.replaceState({}, '', portalHome); }
-    else state.user = await sessionUser(true);
+    else state.user = await manager.getUser();
     const response = await fetch(`${portalHome}procurement.bundle.json`);
     if (!response.ok) throw new Error('Chưa build gói nghiệp vụ. Chạy npm run dev từ repo.');
     state.bundle = await response.json();
     if (state.user && !state.user.expired) await refresh();
   } catch (error) { state.error = error.message || String(error); }
-  ready = true;
   render();
 }
-manager.events.addUserLoaded(user => {
-  const changed = state.user && (state.user.profile.sub !== user.profile.sub || claims(state.user).tenant_id !== claims(user).tenant_id);
-  state.user = user;
-  if (ready && changed) {
-    state.cases = []; state.detail = null; state.form = null; state.installed = null; state.audit = null; createKey = null;
-    void run(refresh);
-  }
-});
-manager.events.addUserUnloaded(() => {
-  state.user = null; state.cases = []; state.detail = null; state.form = null; state.installed = null; state.audit = null;
-  if (ready) render();
-});
-async function resumeSession() {
-  if (!ready || !state.user || document.hidden) return;
-  try { state.user = await sessionUser(); if (!state.user) render(); }
-  catch { /* A temporary network failure does not end the login session. */ }
-}
-window.addEventListener('focus', () => void resumeSession());
-document.addEventListener('visibilitychange', () => void resumeSession());
 void boot();

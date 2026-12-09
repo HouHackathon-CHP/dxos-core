@@ -129,9 +129,8 @@ jobs:
           python-version: '3.12'
       - name: Build portal for the selected environment
         env:
-          # This portal uses the original OpenCity Core, including its SSO and tenant data.
-          VITE_DXOS_API_URL: ${{ (inputs.environment || 'staging') == 'staging' && 'https://opencity.id.vn' || vars.DXOS_API_URL }}
-          VITE_DXOS_AUTHORITY: ${{ (inputs.environment || 'staging') == 'staging' && 'https://opencity.id.vn/kc/realms/dxos' || vars.DXOS_AUTHORITY }}
+          VITE_DXOS_API_URL: ${{ vars.DXOS_API_URL }}
+          VITE_DXOS_AUTHORITY: ${{ vars.DXOS_AUTHORITY }}
           VITE_PUBLIC_BASE: ${{ vars.PROCUREMENT_PUBLIC_BASE }}
         run: |
           node --input-type=module <<'JS'
