@@ -15,11 +15,12 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import Boolean, DateTime, JSON, String, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
+from dxos_runtime import audit
 
 IDENTIFIER = r"[a-z][a-z0-9-]{0,47}"
 RESOURCE = r"[A-Za-z0-9_-]{1,128}"
 PUBLIC_PATH = r"[a-z0-9.-]+(?:/(?:[a-z0-9.-]+|\{id\}))*"
-RESERVED = {"data", "workflow", "apps", "connections", "connector", "identity", "gateway"}
+RESERVED = {"data", "workflow", "apps", "connections", "connector", "identity", "gateway", "audit", "analytics"}
 SCOPES = {
     "records.read", "records.write", "objects.read", "objects.write", "objects.scan",
     "workflow.read", "workflow.start", "workflow.act", "identity.delegate",
@@ -137,7 +138,11 @@ class LifecycleEvent(Base):
 def register_connection_api(app, engine, caller, internal_secret):
     def session():
         with Session(engine) as db:
-            yield db
+            try:
+                yield db
+            except IntegrityError as exc:
+                db.rollback()
+                raise HTTPException(409, detail="Concurrent registry update; retry") from exc
 
     def manager(identity=Depends(caller)):
         if "admin" not in identity[2]:
@@ -155,9 +160,13 @@ def register_connection_api(app, engine, caller, internal_secret):
         return row
 
     def event(db, identity, application, action, details=None):
-        db.add(LifecycleEvent(id=str(uuid4()), tenant=identity[1], application=application,
+        event_id = str(uuid4())
+        db.add(LifecycleEvent(id=event_id, tenant=identity[1], application=application,
                              actor=identity[0], action=action, details=details or {},
                              created_at=datetime.now(timezone.utc)))
+        audit.append(db, tenant=identity[1], stream="data", event_id=event_id,
+                     resource_type="connection", resource_id=application, actor=identity[0],
+                     action=action, details=details or {})
 
     def describe(row):
         return {"id": row.application, "enabled": row.enabled, "manifest": row.manifest}

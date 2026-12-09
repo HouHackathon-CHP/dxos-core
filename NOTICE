@@ -13,5 +13,7 @@ Third-Party Components & Attributions:
 - Uvicorn, HTTPX — BSD-3-Clause
 - boto3, python-multipart — Apache-2.0
 - psycopg / psycopg-binary — LGPL-3.0-only
+- DuckDB 1.4.4 — MIT, Copyright 2018-2025 Stichting DuckDB Foundation
+- cryptography 50.0.2 — Apache-2.0 OR BSD-3-Clause
 
 See docs/license-audit.md for the full license inventory and SBOM review notes.

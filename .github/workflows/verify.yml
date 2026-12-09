@@ -85,6 +85,8 @@ jobs:
         run: python scripts/smoke.py
       - name: Exercise connected application lifecycle
         run: python scripts/smoke_connections.py
+      - name: Exercise signed archive and cold analytics
+        run: python scripts/smoke_archive.py
       - name: Show service status after failure
         if: failure()
         run: docker compose ps

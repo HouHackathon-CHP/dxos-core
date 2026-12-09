@@ -21,6 +21,8 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sess
 from .malware import scan
 from .access import Identity
 from .connections import register_connection_api
+from dxos_runtime import audit
+from .analytics import register_analytics
 
 
 DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./data.db")
@@ -107,7 +109,12 @@ def ensure_bucket(client) -> None:
 async def lifespan(_: FastAPI):
     Base.metadata.create_all(engine)
     app.state.prepare_connection_tables()
-    yield
+    audit.Base.metadata.create_all(engine)
+    app.state.archive.start()
+    try:
+        yield
+    finally:
+        app.state.archive.stop()
 
 
 app = FastAPI(title="DX-OS Data API", docs_url="/docs", redoc_url="/redoc", openapi_url="/openapi.json", lifespan=lifespan)
@@ -172,10 +179,13 @@ def create_record(
     )
     db.add(record)
     db.flush()
+    event_id = str(uuid4())
     db.add(RecordEvent(
-        id=str(uuid4()), record_id=record.id, tenant_id=tenant,
+        id=event_id, record_id=record.id, tenant_id=tenant,
         action="create", actor=user, payload=body.payload, created_at=now,
     ))
+    audit.append(db, tenant=tenant, stream="data", event_id=event_id, resource_type=body.kind,
+                 resource_id=record.id, actor=user, action="create", details={"payload": body.payload})
     db.commit()
     return record_dict(record)
 
@@ -221,10 +231,13 @@ def update_record(
     record.payload = body.payload
     now = datetime.now(timezone.utc)
     record.updated_at = now
+    event_id = str(uuid4())
     db.add(RecordEvent(
-        id=str(uuid4()), record_id=record.id, tenant_id=tenant,
+        id=event_id, record_id=record.id, tenant_id=tenant,
         action="update", actor=user, payload=body.payload, created_at=now,
     ))
+    audit.append(db, tenant=tenant, stream="data", event_id=event_id, resource_type=record.kind,
+                 resource_id=record.id, actor=user, action="update", details={"payload": body.payload})
     db.commit()
     return record_dict(record)
 
@@ -320,3 +333,4 @@ def download_object(
 
 
 register_connection_api(app, engine, caller, INTERNAL_SECRET)
+register_analytics(app, engine, caller, INTERNAL_SECRET)

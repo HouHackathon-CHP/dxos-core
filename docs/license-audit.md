@@ -37,6 +37,8 @@ Các tệp mã Python, Dockerfile, Compose và SQL trong repo có thông báo `S
 | Uvicorn, HTTPX | theo `requirements.txt` | BSD-3-Clause | Có |
 | boto3, python-multipart | theo `requirements.txt` | Apache-2.0 | Có |
 | psycopg / psycopg-binary | theo `requirements.txt` | LGPL-3.0-only | Có |
+| DuckDB | 1.4.4 | [MIT](https://github.com/duckdb/duckdb/blob/v1.4.4/LICENSE) | Có; Parquet writer/reader và SQL phân tích |
+| cryptography | 50.0.2 | [Apache-2.0 OR BSD-3-Clause](https://github.com/pyca/cryptography/blob/50.0.2/LICENSE) | Cả hai có; Ed25519 ký checkpoint |
 | GitHub Actions `checkout`, `setup-python` (chỉ CI) | v7 | [MIT](https://github.com/actions/checkout/blob/main/LICENSE), [MIT](https://github.com/actions/setup-python/blob/main/LICENSE) | Có |
 
 Các mã giấy phép trên được đối chiếu với [danh sách chính thức của OSI](https://opensource.org/licenses). Chữ `-only` trong metadata của LGPL chỉ rõ biến thể phiên bản 3, tương ứng giấy phép LGPL 3.0 mà OSI liệt kê.

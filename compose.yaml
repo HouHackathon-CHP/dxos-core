@@ -49,7 +49,10 @@ services:
         condition: service_healthy
 
   data:
-    build: ./data
+    build:
+      context: ./data
+      additional_contexts:
+        core_runtime: ./packages/dxos-runtime
     environment:
       DATABASE_URL: postgresql+psycopg://dxos:${POSTGRES_PASSWORD}@postgres:5432/dxos_data
       S3_ENDPOINT_URL: http://object-store:8333
@@ -58,6 +61,13 @@ services:
       S3_BUCKET: dxos-objects
       INTERNAL_GATEWAY_SECRET: ${INTERNAL_GATEWAY_SECRET:?Create .env from .env.example}
       CLAMAV_HOST: clamav
+      WORKFLOW_URL: http://workflow:8000
+      AUDIT_KEY_PATH: /service/state/audit-signing.pem
+      ARCHIVE_PATH: /service/archive
+      ARCHIVE_INTERVAL_SECONDS: "300"
+    volumes:
+      - audit-state:/service/state
+      - archive-data:/service/archive
     depends_on:
       postgres:
         condition: service_healthy
@@ -73,7 +83,10 @@ services:
     restart: unless-stopped
 
   workflow:
-    build: ./workflow
+    build:
+      context: ./workflow
+      additional_contexts:
+        core_runtime: ./packages/dxos-runtime
     environment:
       DATABASE_URL: postgresql+psycopg://dxos:${POSTGRES_PASSWORD}@postgres:5432/dxos_workflow
       INTERNAL_GATEWAY_SECRET: ${INTERNAL_GATEWAY_SECRET}
@@ -124,6 +137,8 @@ services:
       - workflow
 
 volumes:
+  audit-state:
+  archive-data:
   postgres-data:
   object-data:
   clamav-db:

@@ -13,7 +13,7 @@ from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parents[1]
 DATABASES = ("dxos_identity", "dxos_data", "dxos_workflow")
-VOLUMES = {"object-data", "opencity-bulletins"}
+VOLUMES = {"object-data", "opencity-bulletins", "audit-state", "archive-data"}
 TAR_IMAGE = "python:3.12-slim@sha256:cb33f7f771ecec2ef1225cf39b159591a040391bd73e4c01f00fdfc4c47611d2"
 
 

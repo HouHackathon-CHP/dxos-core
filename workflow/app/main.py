@@ -19,6 +19,7 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sess
 from .business import register_business_api
 from . import report_bpmn
 from .access import Identity
+from dxos_runtime import audit
 
 
 DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./workflow.db")
@@ -124,10 +125,22 @@ class ActionInput(BaseModel):
     due_at: datetime | None = None
 
 
+def workflow_event(db, instance, user, action, old_state):
+    event_id = str(uuid4())
+    db.add(Event(id=event_id, instance_id=instance.id, action=action,
+                 from_state=old_state, to_state=instance.state, actor=user,
+                 created_at=datetime.now(timezone.utc)))
+    audit.append(db, tenant=instance.tenant_id, stream="workflow", event_id=event_id,
+                 resource_type="workflow-instance", resource_id=instance.id, actor=user, action=action,
+                 details={"definition_key": instance.definition_key, "reference_id": instance.reference_id,
+                          "from_state": old_state, "to_state": instance.state})
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     app.state.definitions = load_definitions(DEFINITIONS_DIR)
     Base.metadata.create_all(engine)
+    audit.Base.metadata.create_all(engine)
     app.state.prepare_business_tables()
     yield
 
@@ -209,10 +222,7 @@ def start_instance(
     )
     db.add(instance)
     db.flush()  # Parent row must exist before inserting its history event.
-    db.add(Event(
-        id=str(uuid4()), instance_id=instance.id, action="start",
-        from_state=None, to_state=instance.state, actor=user, created_at=now,
-    ))
+    workflow_event(db, instance, user, "start", None)
     if use_bpmn:
         report_bpmn.prepare(app, db, instance, DEFINITIONS_DIR)
     db.commit()
@@ -284,8 +294,7 @@ def take_action(
     if db.get(report_bpmn.ReportProcess, instance.id):
         old_state = instance.state
         snapshot = report_bpmn.act(app, db, instance, action, user, roles, body.due_at if body else None)
-        db.add(Event(id=str(uuid4()), instance_id=instance.id, action=action,
-                     from_state=old_state, to_state=instance.state, actor=user, created_at=datetime.now(timezone.utc)))
+        workflow_event(db, instance, user, action, old_state)
         db.commit()
         return {**instance_dict(instance), "engine": "flowable", "bpmn": snapshot}
     definition = app.state.definitions[instance.definition_key]
@@ -294,13 +303,27 @@ def take_action(
     )
     old_state = instance.state
     instance.state = transition.to_state
-    db.add(Event(
-        id=str(uuid4()), instance_id=instance.id, action=action,
-        from_state=old_state, to_state=instance.state,
-        actor=user, created_at=datetime.now(timezone.utc),
-    ))
+    workflow_event(db, instance, user, action, old_state)
     db.commit()
     return instance_dict(instance)
+
+
+@app.get("/audit/snapshot")
+def audit_snapshot(identity=Depends(caller), db: Session = Depends(db_session)):
+    if "admin" not in identity[2]:
+        raise HTTPException(403, detail="Administrator required")
+    try:
+        rows, checkpoint = audit.snapshot(db, identity[1], "workflow")
+    except ValueError as exc:
+        raise HTTPException(413, detail=str(exc)) from exc
+    return {"entries": rows, "checkpoint": checkpoint, "verification": audit.verify(rows, checkpoint)}
+
+
+@app.get("/audit/_tenants", include_in_schema=False)
+def audit_tenants(identity=Depends(caller), db: Session = Depends(db_session)):
+    if identity[0] != "archive-worker" or "admin" not in identity[2]:
+        raise HTTPException(403, detail="Archive worker required")
+    return list(db.scalars(select(audit.Head.tenant).where(audit.Head.stream == "workflow")))
 
 
 register_business_api(app, engine, caller, Definition, permitted_transition)

@@ -100,6 +100,9 @@ def test_install_routes_without_restart_and_disable_blocks_both_directions(stack
     assert client.get("/api/data/records", headers=app_headers(token)).status_code == 403
     assert client.post(BASE + "/opencity/enable", headers=ADMIN).status_code == 200
     assert client.get("/api/data/records", headers=app_headers(token)).status_code == 200
+    assert client.get("/api/audit/key", headers=app_headers(token)).status_code == 403
+    assert client.get("/api/analytics/exports", headers=app_headers(token)).status_code == 403
+    assert client.get("/api/workflow/audit/_tenants", headers=ADMIN).status_code == 404
 
 
 def test_credentials_enforce_scopes_revocation_and_hide_secrets(stack):

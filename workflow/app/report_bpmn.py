@@ -14,6 +14,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from .business import Base, BpmnLink
 from .bpmn import parse_spec
 from .engine_runtime import process_id
+from dxos_runtime import audit
 
 
 class ReportProcess(Base):
@@ -40,6 +41,12 @@ def sync(app, db, instance):
     link = db.get(BpmnLink, instance.id, with_for_update=True)
     pid = process_id(db, link, instance.tenant_id, instance.id, instance.started_by, app.state.flowable)
     snapshot = app.state.flowable.snapshot(pid, spec)
+    if instance.state != snapshot["state"]:
+        audit.append(db, tenant=instance.tenant_id, stream="workflow", event_id=str(uuid4()),
+                     resource_type="workflow-instance", resource_id=instance.id, actor="workflow-engine",
+                     action="engine_state_observed", details={"definition_key": instance.definition_key,
+                     "reference_id": instance.reference_id, "from_state": instance.state,
+                     "to_state": snapshot["state"], "process_id": pid})
     instance.state = snapshot["state"]
     snapshot["escalated"] = any(t["key"] == "escalated" for t in snapshot["tasks"])
     return snapshot
